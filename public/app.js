@@ -1,0 +1,1082 @@
+/* ===== A17 trips — server frontend ===== */
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  /* anchors from OpenStreetMap */
+  var HURGHADA = [27.2226, 33.8307];
+  var AIRPORT = [27.1800, 33.7884];
+  var EL_GOUNA = [27.3989, 33.6742];
+  var MAKADI = [26.9850, 33.9100];
+  var SAHL_HASHEESH = [27.0484, 33.8868];
+  var SOMA = [26.8354, 33.9421];
+  var SAFAGA = [26.7633, 33.9384];
+
+  var ZONES = ['داخلي', 'مكادي', 'الجونه', 'سفاجا'];
+  var ZONE_LABEL = { 'داخلي': 'داخلي', 'مكادي': 'مكادي', 'الجونه': 'الجونه', 'سفاجا': 'سفاجا (خارجي)' };
+  var VEHICLES = ['كوستر', 'مكروباص', 'ليموزين', 'اتوبيس'];
+  var KIND_LABEL = { hotel: 'فندق', resort: 'منتجع', apartments: 'شقق فندقية', guest_house: 'بيت ضيافة', motel: 'موتيل', hostel: 'هوستل', mall: 'مول', cafe: 'كافيه', restaurant: 'مطعم', attraction: 'مكان سياحي', beach: 'بحر', bay: 'بحر', suburb: 'منطقة', town: 'مدينة', village: 'قرية', city: 'مدينة' };
+
+function km(a,b){var R=6371,t=Math.PI/180,la1=a[0]*t,la2=b[0]*t,dLa=(b[0]-a[0])*t,dLo=(b[1]-a[1])*t;
+  var h=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(la1)*Math.cos(la2)*Math.sin(dLo/2)*Math.sin(dLo/2);
+  return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));}
+function nkm(n){return (Math.round(n*10)/10).toLocaleString('en-US',{maximumFractionDigits:1});}
+function money(n){var v=Number(n)||0;return v.toLocaleString('en-US',{maximumFractionDigits:2});}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function todayISO(){var d=new Date();var p=function(x){return (x<10?'0':'')+x;};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function fmtDate(iso){
+  try{var d=new Date(iso+'T12:00:00');
+    return d.toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'});
+  }catch(e){return iso;}
+}
+
+function nkm(n){return (Math.round(n*10)/10).toLocaleString('en-US',{maximumFractionDigits:1});}
+function money(n){var v=Number(n)||0;return v.toLocaleString('en-US',{maximumFractionDigits:2});}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function todayISO(){var d=new Date();var p=function(x){return (x<10?'0':'')+x;};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function fmtDate(iso){
+  try{var d=new Date(iso+'T12:00:00');
+    return d.toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'});
+  }catch(e){return iso;}
+}
+
+function money(n){var v=Number(n)||0;return v.toLocaleString('en-US',{maximumFractionDigits:2});}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function todayISO(){var d=new Date();var p=function(x){return (x<10?'0':'')+x;};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function fmtDate(iso){
+  try{var d=new Date(iso+'T12:00:00');
+    return d.toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'});
+  }catch(e){return iso;}
+}
+
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function todayISO(){var d=new Date();var p=function(x){return (x<10?'0':'')+x;};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function fmtDate(iso){
+  try{var d=new Date(iso+'T12:00:00');
+    return d.toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'});
+  }catch(e){return iso;}
+}
+
+function todayISO(){var d=new Date();var p=function(x){return (x<10?'0':'')+x;};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function fmtDate(iso){
+  try{var d=new Date(iso+'T12:00:00');
+    return d.toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'});
+  }catch(e){return iso;}
+}
+
+function fmtDate(iso){
+  try{var d=new Date(iso+'T12:00:00');
+    return d.toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'});
+  }catch(e){return iso;}
+}
+
+function toast(msg){
+  var t=$('#toast'); t.firstElementChild.textContent=msg; t.classList.add('show');
+  clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove('show');},2200);
+}
+
+function suggestZone(lat,lon){
+  var p=[lat,lon];
+  var dG=km(EL_GOUNA,p), dM=km(MAKADI,p), dS=km(SOMA,p), dSf=km(SAFAGA,p), dSH=km(SAHL_HASHEESH,p), dH=km(HURGHADA,p);
+  if(dG<=7)  return {zone:'الجونه',conf:'high',reason:'جوه الجونة (على '+nkm(dG)+' كم من مركزها).',near:'الجونة'};
+  if(dM<=9)  return {zone:'مكادي',conf:'high',reason:'جوه مكادي باي (على '+nkm(dM)+' كم من مركزها).',near:'مكادي'};
+  if(dS<=11||dSf<=12||lat<26.90)
+             return {zone:'سفاجا',conf:'high',reason:'جنوب سهل حشيش: '+(dS<=dSf?nkm(dS)+' كم من سوما باي':nkm(dSf)+' كم من سفاجا')+'.',near:(dS<=dSf?'سوما باي':'سفاجا')};
+  if(dSH<=9) return {zone:'داخلي',conf:'mid',alt:'مكادي',reason:'سهل حشيش ('+nkm(dSH)+' كم من مركز سهل حشيش) — دي المنطقة اللي بين داخلي ومكادي.',near:'سهل حشيش'};
+  if(dH<=20) return {zone:'داخلي',conf:'high',reason:'جوه الغردقة، '+nkm(dH)+' كم من وسط البلد.',near:'الغردقة'};
+  if(dH<=27) return {zone:'داخلي',conf:'mid',alt:'مكادي',reason:nkm(dH)+' كم من الغردقة — على الحد، قريبة من سهل حشيش/مكادي.',near:'حد الغردقة'};
+  var best=[['مكادي',dM],['سفاجا',dSf],['الجونه',dG]].sort(function(a,b){return a[1]-b[1];})[0];
+  return {zone:best[0],conf:'low',reason:'بعيدة ('+nkm(dH)+' كم من الغردقة). أقرب منطقة معروفة: '+best[0]+'.',near:best[0]};
+}
+
+function cleanName(o){
+  var n=(o.name||'').trim();
+  if(n) return n;
+  var first=(o.display_name||'').split(',')[0]||'';
+  return first.trim()||'—';
+}
+
+function nominatim(q){
+  var url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&accept-language=ar,en&countrycodes=eg'
+        + '&viewbox=33.30,27.70,34.45,26.55&q='+encodeURIComponent(q);
+  return fetch(url,{headers:{'Accept':'application/json'}}).then(function(r){
+    if(!r.ok) throw new Error('nominatim '+r.status);
+    return r.json();
+  }).then(function(j){
+    return (j||[]).map(function(o){
+      return {name:cleanName(o), addr:o.display_name||'', lat:parseFloat(o.lat), lon:parseFloat(o.lon), src:'OSM', kind:(o.type||o.category||'').toLowerCase()};
+    });
+  });
+}
+
+function photon(q){
+  var url='https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=8&lat=27.2226&lon=33.8307'
+        + '&bbox=33.30,26.55,34.45,27.70';
+  return fetch(url).then(function(r){ if(!r.ok) throw new Error('photon '+r.status); return r.json(); })
+  .then(function(j){
+    return ((j&&j.features)||[]).map(function(f){
+      var p=f.properties||{}, c=f.geometry.coordinates;
+      var addr=[p.street,p.district,p.city,p.state].filter(Boolean).join('، ');
+      return {name:(p.name||p.street||'—'), addr:addr, lat:c[1], lon:c[0], src:'OSM', kind:(p.osm_value||p.osm_key||'').toLowerCase()};
+    });
+  });
+}
+
+function scorePlace(r,q){
+  var n=(r.name||'').toLowerCase(), s=0;
+  if(n===q) s+=5; else if(n.indexOf(q)===0) s+=4; else if(n.indexOf(q)>=0) s+=3;
+  var toks=q.split(/\s+/).filter(function(t){return t.length>2;});
+  toks.forEach(function(t){ if(n.indexOf(t)>=0) s+=1; });
+  if(r.kind==='hotel'||r.kind==='resort') s+=3;
+  else if(r.kind==='apartments'||r.kind==='guest_house') s+=1;
+  return s;
+}
+
+function kindLabel(k){ return KIND_LABEL[k]||''; }
+function scorePlace(r,q){
+  var n=(r.name||'').toLowerCase(), s=0;
+  if(n===q) s+=5; else if(n.indexOf(q)===0) s+=4; else if(n.indexOf(q)>=0) s+=3;
+  var toks=q.split(/\s+/).filter(function(t){return t.length>2;});
+  toks.forEach(function(t){ if(n.indexOf(t)>=0) s+=1; });
+  if(r.kind==='hotel'||r.kind==='resort') s+=3;
+  else if(r.kind==='apartments'||r.kind==='guest_house') s+=1;
+  return s;
+}
+
+function geocode(q){
+  var key=q.trim().toLowerCase();
+  var cache=readGeo();
+  if(cache[key]) return Promise.resolve(cache[key]);
+  var first=nominatim(q).catch(function(e){ console.warn('nominatim failed',e); return []; });
+  return first.then(function(out){
+    if(out && out.length) return out;
+    return photon(q).catch(function(e){ console.warn('photon failed',e); return []; });
+  }).then(function(out){
+    out=(out||[]).map(function(r){
+      r.d=km(HURGHADA,[r.lat,r.lon]);
+      r.score=scorePlace(r,key);
+      return r;
+    }).filter(function(r){return r.d<160 && !isNaN(r.lat) && !isNaN(r.lon);})
+      .sort(function(a,b){ return (b.score-a.score)||(a.d-b.d); }).slice(0,6);
+    if(out.length){ cache[key]=out; writeGeo(cache); }
+    return out;
+  });
+}
+
+function ensureMap(){
+  if(map||typeof L==='undefined') return;
+  try{
+    map=L.map('map',{zoomControl:true,zoomControlOptions:{position:'topright'},scrollWheelZoom:false,attributionControl:true}).setView(HURGHADA,11);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+      maxZoom:19,
+      attribution:'© مساهمو OpenStreetMap'
+    }).addTo(map);
+    if(map.attributionControl) map.attributionControl.setPrefix(false);
+    hurgPin=L.circleMarker(HURGHADA,{radius:4,color:'#0ea5e9',weight:2,fillColor:'#0ea5e9',fillOpacity:1}).addTo(map).bindTooltip('الغردقة');
+    map.on('click',function(e){
+      if(!state.hotel) return;
+      state.hotel.lat=e.latlng.lat; state.hotel.lon=e.latlng.lng;
+      state.hotel.manual=true;
+      afterCoords();
+      var mn=$('#mapNote'); if(mn) mn.textContent='المسافة بالخط المستقيم من وسط الغردقة. دوسي تاني على الخريطة لو عايزة تحركي الدبوس.';
+      toast('حطيتي الدبوس بإيدك، المنطقة اتقترحت من جديد');
+    });
+    map.on('tileerror',function(){ var f=$('#mapFallback'); if(f) f.style.display='grid'; });
+  }catch(e){ console.warn(e); }
+}
+
+function drawMap(){
+  ensureMap();
+  if(!map||!state.hotel||state.hotel.lat==null) return;
+  var p=[state.hotel.lat,state.hotel.lon];
+  if(!pin){ pin=L.circleMarker(p,{radius:9,color:'#ffffff',weight:3,fillColor:'#0f766e',fillOpacity:1}).addTo(map); }
+  else { pin.setLatLng(p); }
+  pin.bindTooltip(state.hotel.name||'الفندق');
+  if(!line){ line=L.polyline([p,HURGHADA],{color:'#0f766e',weight:2,opacity:.65,dashArray:'5 6'}).addTo(map); }
+  else { line.setLatLngs([p,HURGHADA]); }
+  var b=L.latLngBounds([p,HURGHADA]).pad(0.35);
+  map.fitBounds(b,{animate:false});
+  setTimeout(function(){ if(map) map.invalidateSize(); },120);
+}
+
+function fmtDateTime(iso){
+  try{ var d=new Date(iso);
+    return d.toLocaleString('ar-EG-u-nu-latn',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  }catch(e){ return ''; }
+}
+
+function crc32(u8){var c=0xFFFFFFFF;for(var i=0;i<u8.length;i++){c=CRC_TABLE[(c^u8[i])&0xFF]^(c>>>8);}return (c^0xFFFFFFFF)>>>0;}
+function Writer(){this.buf=new Uint8Array(4096);this.len=0;}
+Writer.prototype.ensure=function(n){
+  if(this.len+n>this.buf.length){var nb=new Uint8Array(Math.max(this.buf.length*2,this.len+n));nb.set(this.buf.subarray(0,this.len));this.buf=nb;}
+};
+Writer.prototype.u16=function(v){this.ensure(2);this.buf[this.len++]=v&255;this.buf[this.len++]=(v>>>8)&255;};
+Writer.prototype.u32=function(v){this.ensure(4);this.buf[this.len++]=v&255;this.buf[this.len++]=(v>>>8)&255;this.buf[this.len++]=(v>>>16)&255;this.buf[this.len++]=(v>>>24)&255;};
+Writer.prototype.bytes=function(b){this.ensure(b.length);this.buf.set(b,this.len);this.len+=b.length;};
+Writer.prototype.out=function(){return this.buf.subarray(0,this.len);};
+
+function zipStore(files){
+  var enc=new TextEncoder(), parts=[], central=[], offset=0;
+  files.forEach(function(f){
+    var name=enc.encode(f.name), data=f.data, crc=crc32(data);
+    var lh=new Writer();
+    lh.u32(0x04034b50); lh.u16(20); lh.u16(0x0800); lh.u16(0); lh.u16(0); lh.u16(0x21);
+    lh.u32(crc); lh.u32(data.length); lh.u32(data.length); lh.u16(name.length); lh.u16(0);
+    lh.bytes(name);
+    var lhOut=lh.out();
+    parts.push(lhOut, data);
+    var ch=new Writer();
+    ch.u32(0x02014b50); ch.u16(20); ch.u16(20); ch.u16(0x0800); ch.u16(0); ch.u16(0); ch.u16(0x21);
+    ch.u32(crc); ch.u32(data.length); ch.u32(data.length); ch.u16(name.length); ch.u16(0); ch.u16(0);
+    ch.u16(0); ch.u16(0); ch.u32(0); ch.u32(offset);
+    ch.bytes(name);
+    central.push(ch.out());
+    offset += lhOut.length + data.length;
+  });
+  var cdSize=0; central.forEach(function(c){cdSize+=c.length;});
+  var eocd=new Writer();
+  eocd.u32(0x06054b50); eocd.u16(0); eocd.u16(0); eocd.u16(files.length); eocd.u16(files.length);
+  eocd.u32(cdSize); eocd.u32(offset); eocd.u16(0);
+  var eocdOut=eocd.out();
+  var total=offset+cdSize+eocdOut.length;
+  var out=new Uint8Array(total), p=0;
+  parts.forEach(function(c){ out.set(c,p); p+=c.length; });
+  central.forEach(function(c){ out.set(c,p); p+=c.length; });
+  out.set(eocdOut,p);
+  return out;
+}
+
+function zipStore(files){
+  var enc=new TextEncoder(), parts=[], central=[], offset=0;
+  files.forEach(function(f){
+    var name=enc.encode(f.name), data=f.data, crc=crc32(data);
+    var lh=new Writer();
+    lh.u32(0x04034b50); lh.u16(20); lh.u16(0x0800); lh.u16(0); lh.u16(0); lh.u16(0x21);
+    lh.u32(crc); lh.u32(data.length); lh.u32(data.length); lh.u16(name.length); lh.u16(0);
+    lh.bytes(name);
+    var lhOut=lh.out();
+    parts.push(lhOut, data);
+    var ch=new Writer();
+    ch.u32(0x02014b50); ch.u16(20); ch.u16(20); ch.u16(0x0800); ch.u16(0); ch.u16(0); ch.u16(0x21);
+    ch.u32(crc); ch.u32(data.length); ch.u32(data.length); ch.u16(name.length); ch.u16(0); ch.u16(0);
+    ch.u16(0); ch.u16(0); ch.u32(0); ch.u32(offset);
+    ch.bytes(name);
+    central.push(ch.out());
+    offset += lhOut.length + data.length;
+  });
+  var cdSize=0; central.forEach(function(c){cdSize+=c.length;});
+  var eocd=new Writer();
+  eocd.u32(0x06054b50); eocd.u16(0); eocd.u16(0); eocd.u16(files.length); eocd.u16(files.length);
+  eocd.u32(cdSize); eocd.u32(offset); eocd.u16(0);
+  var eocdOut=eocd.out();
+  var total=offset+cdSize+eocdOut.length;
+  var out=new Uint8Array(total), p=0;
+  parts.forEach(function(c){ out.set(c,p); p+=c.length; });
+  central.forEach(function(c){ out.set(c,p); p+=c.length; });
+  out.set(eocdOut,p);
+  return out;
+}
+
+function colLetter(n){ // 1 -> A
+  var s=''; while(n>0){ var m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s;
+}
+
+function xmlEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function cell(ref,val,style){
+  if(val===null||val===undefined||val==='') return '<c r="'+ref+'"'+(style?' s="'+style+'"':'')+'/>';
+  if(typeof val==='number'&&isFinite(val)) return '<c r="'+ref+'"'+(style?' s="'+style+'"':'')+'><v>'+val+'</v></c>';
+  return '<c r="'+ref+'" t="inlineStr"'+(style?' s="'+style+'"':'')+'><is><t xml:space="preserve">'+xmlEsc(val)+'</t></is></c>';
+}
+
+function cell(ref,val,style){
+  if(val===null||val===undefined||val==='') return '<c r="'+ref+'"'+(style?' s="'+style+'"':'')+'/>';
+  if(typeof val==='number'&&isFinite(val)) return '<c r="'+ref+'"'+(style?' s="'+style+'"':'')+'><v>'+val+'</v></c>';
+  return '<c r="'+ref+'" t="inlineStr"'+(style?' s="'+style+'"':'')+'><is><t xml:space="preserve">'+xmlEsc(val)+'</t></is></c>';
+}
+
+function sheetXml(rows, widths, freeze){
+  var cols='';
+  if(widths&&widths.length){
+    cols='<cols>'+widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';}).join('')+'</cols>';
+  }
+  var body=rows.map(function(r,ri){
+    var cells=r.map(function(v,ci){ return cell(colLetter(ci+1)+(ri+1), v, ri===0?1:(typeof v==='number'?2:0)); }).join('');
+    return '<row r="'+(ri+1)+'">'+cells+'</row>';
+  }).join('');
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<sheetViews><sheetView rightToLeft="1" workbookViewId="0" tabSelected="1">'
+    +(freeze?'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>':'')
+    +'</sheetView></sheetViews>'
+    +'<sheetFormatPr defaultRowHeight="17"/>'+cols
+    +'<sheetData>'+body+'</sheetData></worksheet>';
+}
+
+function buildXlsx(trips){
+  var enc=new TextEncoder();
+  var head=['التاريخ','الوقت','نوع الرحلة','الفندق','المنطقة','نوع العربية','الفردات','اسم السواق','رقم السواق','السعر (ج.م)','كم من الغردقة','الحالة'];
+  var rows=[head];
+  var sumPrice=0, sumLegs=0;
+  trips.forEach(function(t){
+    if(t.status!=='cancelled'){ sumPrice+=Number(t.price)||0; sumLegs+=Number(t.legs)||0; }
+    rows.push([
+      t.date||'', t.time||'', t.type||'', t.hotel||'',
+      ZONE_LABEL[t.zone]||t.zone||'', t.vehicle||'',
+      Number(t.legs)===2?'فردتان':'فردة',
+      t.driverName||'', t.driver?String(t.driver):'', (t.price==null?'':Number(t.price)),
+      t.distKm!=null?Number(t.distKm):'',
+      t.status==='cancelled'?'ملغية':'شغالة'
+    ]);
+  });
+  rows.push(['الإجمالي (من غير الملغية)','','','','','',sumLegs,'','',sumPrice,'','']);
+
+  var dayMap={};
+  trips.forEach(function(t){
+    if(t.status==='cancelled') return;
+    var d=dayMap[t.date]=dayMap[t.date]||{n:0,legs:0,money:0};
+    d.n++; d.legs+=Number(t.legs)||0; d.money+=Number(t.price)||0;
+  });
+  var dayRows=[['التاريخ','اليوم','عدد الرحلات','الفردات','الإجمالي (ج.م)']];
+  /* cancelled rows are listed on the trips sheet with الحالة=ملغية and left out of totals */
+  Object.keys(dayMap).sort().reverse().forEach(function(d){
+    dayRows.push([d, fmtDate(d), dayMap[d].n, dayMap[d].legs, dayMap[d].money]);
+  });
+
+  var files=[
+    {name:'[Content_Types].xml', data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      +'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      +'<Default Extension="xml" ContentType="application/xml"/>'
+      +'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+      +'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      +'<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      +'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+      +'</Types>')},
+    {name:'_rels/.rels', data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+      +'</Relationships>')},
+    {name:'xl/workbook.xml', data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      +'<sheets><sheet name="الرحلات" sheetId="1" r:id="rId1"/><sheet name="ملخص الأيام" sheetId="2" r:id="rId2"/></sheets>'
+      +'</workbook>')},
+    {name:'xl/_rels/workbook.xml.rels', data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+      +'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
+      +'<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+      +'</Relationships>')},
+    {name:'xl/styles.xml', data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      +'<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF0F766E"/><name val="Calibri"/></font></fonts>'
+      +'<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+      +'<fill><patternFill patternType="solid"><fgColor rgb="FFE3F4F1"/><bgColor indexed="64"/></patternFill></fill></fills>'
+      +'<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+      +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+      +'<cellXfs count="3">'
+      +'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+      +'<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
+      +'<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+      +'</cellXfs></styleSheet>')},
+    {name:'xl/worksheets/sheet1.xml', data:enc.encode(sheetXml(rows,[12,9,12,26,14,13,10,16,15,12,12,10],true))},
+    {name:'xl/worksheets/sheet2.xml', data:enc.encode(sheetXml(dayRows,[12,24,12,10,14],true))}
+  ];
+  return zipStore(files);
+}
+
+
+
+  /* ---------- state ---------- */
+  var state = { rangeStart: new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), older: 0, trips: [], alerts: [], me: null, moneyVisible: false, hotel: null, sug: null, zone: null, zoneTouched: false, type: null, legs: null, vehicle: null, editId: null, priceOnly: false };
+  var map = null, pin = null, line = null, hurgPin = null;
+  var GEO_KEY = 'a17_geo_cache', PIN_KEY = 'a17_pin', SEEN_KEY = 'a17_alerts_seen';
+
+  function readGeo() { try { return JSON.parse(localStorage.getItem(GEO_KEY) || '{}'); } catch (e) { return {}; } }
+  function writeGeo(o) { try { localStorage.setItem(GEO_KEY, JSON.stringify(o)); } catch (e) {} }
+  function getPinHash() { try { return localStorage.getItem(PIN_KEY) || ''; } catch (e) { return ''; } }
+  function hashPin(v) { var h = 5381; v = String(v); for (var i = 0; i < v.length; i++) h = ((h << 5) + h + v.charCodeAt(i)) >>> 0; return 'p' + h.toString(36) + '_' + v.length; }
+  function savePinHash(v) { try { localStorage.setItem(PIN_KEY, hashPin(v)); } catch (e) {} }
+  function clearPinHash() { try { localStorage.removeItem(PIN_KEY); } catch (e) {} }
+
+  /* ---------- api ---------- */
+  function api(method, path, body) {
+    return fetch('/api' + path, {
+      method: method,
+      credentials: 'same-origin',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      if (r.status === 401) { showLogin(); throw new Error('auth'); }
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.error || 'error');
+        return j;
+      });
+    });
+  }
+
+  /* ---------- identity / auth ---------- */
+  function showLogin() { $('#loginScreen').classList.add('show'); }
+  function hideLogin() { $('#loginScreen').classList.remove('show'); }
+  function renderIdentity() {
+    var me = state.me || {};
+    $('#uName').textContent = me.name || '—';
+    $('#idChip').title = me.roleLabel || '';
+    $('#uAv').textContent = (me.name || '•').trim().charAt(0);
+    var hero = $('#heroCard'); if (hero) hero.hidden = !state.moneyVisible;
+    $('#btnAdd').hidden = !(me.role === 'owner' || me.role === 'ops');
+    $('#btnExport').hidden = me.role !== 'owner';
+    $('#btnExportTop').hidden = me.role !== 'owner';
+    $('#btnAlerts').hidden = !(me.role === 'owner' || me.role === 'ahmed');
+    var topSub = $('#topSub');
+    if (topSub) topSub.textContent = me.role === 'ops' ? 'التشغيلات — إدخال الرحلات'
+      : (me.role === 'ahmed' ? 'التشغيلات — عرض'
+      : (me.role === 'driver' ? 'التشغيلات — بيانات السواقين' : 'التشغيلات والرحلات'));
+    renderAlertBadge();
+    renderAccGate();
+  }
+  function doLogin() {
+    var email = $('#loginEmail').value.trim(), pass = $('#loginPass').value;
+    var err = $('#loginErr');
+    err.classList.remove('show');
+    api('POST', '/login', { email: email, password: pass }).then(function (j) {
+      state.me = j.me; hideLogin(); renderIdentity(); return refresh();
+    }).catch(function (e) {
+      err.textContent = e.message === 'auth' ? 'الإيميل أو الباسورد غلط' : (e.message || 'مش قادر أدخل');
+      err.classList.add('show');
+    });
+  }
+  function doLogout() {
+    api('POST', '/logout').catch(function () {}).then(function () {
+      state.me = null; state.trips = []; state.alerts = [];
+      closeSheet('#sheetAlerts'); showLogin();
+      $('#loginPass').value = '';
+    });
+  }
+
+  /* ---------- data ---------- */
+  function refresh() {
+    return Promise.all([
+      api('GET', '/trips?from=' + state.rangeStart + '&to=' + todayISO()),
+      ((state.me && (state.me.role === 'owner' || state.me.role === 'ahmed')) ? api('GET', '/alerts').catch(function () { return { alerts: [] }; }) : Promise.resolve({ alerts: [] }))
+    ]).then(function (r) {
+      state.trips = r[0].trips || [];
+      state.older = r[0].older || 0;
+      state.moneyVisible = !!r[0].moneyVisible;
+      state.alerts = r[1].alerts || [];
+      renderIdentity();
+      renderList(); renderAcc(); renderAlertBadge();
+    });
+  }
+
+  /* ---------- list ---------- */
+  function typeTag(t) {
+    var cls = t === 'بحر' ? 'sea' : (t === 'مطار' ? 'air' : (t === 'أوفر داي' ? 'over' : 'tour'));
+    return '<span class="tag ' + cls + '">' + esc(t) + '</span>';
+  }
+  function renderList() {
+    var q = ($('#q').value || '').trim().toLowerCase();
+    var list = state.trips.slice();
+    if (q) list = list.filter(function (t) {
+      return [t.hotel, t.driver, t.driverName, t.zone, t.type, t.vehicle, t.date].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    var money_ok = state.moneyVisible;
+    var sumMoney = 0, sumLegs = 0, daySet = {};
+    list.forEach(function (t) {
+      if (t.status === 'cancelled') return;
+      sumMoney += Number(t.price) || 0; sumLegs += Number(t.legs) || 0; daySet[t.date] = 1;
+    });
+    $('#heroMoney').textContent = money_ok ? money(sumMoney) : '—';
+    $('#heroTrips').textContent = list.filter(function (t) { return t.status !== 'cancelled'; }).length;
+    $('#heroLegs').textContent = sumLegs;
+    $('#heroDays').textContent = Object.keys(daySet).length;
+    $('#heroPeriod').textContent = money_ok ? (q ? 'نتيجة البحث' : 'كل الأيام') : 'المبالغ مخفية';
+
+    var groups = {};
+    list.forEach(function (t) { (groups[t.date] = groups[t.date] || []).push(t); });
+    var dates = Object.keys(groups).sort().reverse();
+    var html = '';
+    dates.forEach(function (d) {
+      var arr = groups[d].slice().sort(function (a, b) { return (a.time || '').localeCompare(b.time || ''); });
+      var dm = 0, dl = 0, cancelled = 0;
+      arr.forEach(function (t) {
+        if (t.status === 'cancelled') { cancelled++; return; }
+        dm += Number(t.price) || 0; dl += Number(t.legs) || 0;
+      });
+      var isToday = d === todayISO();
+      html += '<section class="day"><div class="day-head"><div class="day-top">'
+        + '<div class="day-date"><b>' + esc(fmtDate(d)) + '</b><span>' + esc(d) + '</span></div>'
+        + (isToday ? '<span class="today-pill">النهاردة</span>' : '')
+        + '</div>'
+        + (money_ok ? '<div class="day-sum">'
+          + '<span class="sum-chip"><b>' + (arr.length - cancelled) + '</b> رحلة</span>'
+          + (cancelled ? '<span class="sum-chip" style="background:#fef2f2;border-color:#fecaca;color:#b91c1c"><b>' + cancelled + '</b> ملغية</span>' : '')
+          + '<span class="sum-chip"><b>' + dl + '</b> فردة</span>'
+          + '<span class="sum-chip money"><b>' + money(dm) + '</b> ج.م</span>'
+          + '</div>' : '')
+        + '</div>';
+      arr.forEach(function (t) {
+        var cn = t.status === 'cancelled';
+        html += '<button class="trip' + (cn ? ' cancelled' : '') + '" data-id="' + esc(t.id) + '">'
+          + '<div class="t-time"><b>' + esc(t.time || '--:--') + '</b><span>' + esc(t.vehicle || '') + '</span></div>'
+          + '<div class="t-main"><p class="t-hotel">' + esc(t.hotel || '—') + '</p>'
+          + '<div class="t-meta">'
+          + (cn ? '<span class="tag cancel"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16.5v.5"/></svg>ملغية</span>' : '')
+          + typeTag(t.type)
+          + (t.type === 'أوفر داي' ? '' : (t.zone ? '<span class="tag zone">' + esc(ZONE_LABEL[t.zone] || t.zone) + '</span>' : '<span class="tag warn">بدون منطقة</span>'))
+          + '<span class="tag legs">' + (Number(t.legs) === 2 ? 'فردتان' : 'فردة') + '</span>'
+          + '</div>'
+          + '<div class="t-sub">' + (t.driverName ? '<i>' + esc(t.driverName) + '</i>' : '') + (t.driver ? '<i>' + esc(t.driver) + '</i>' : '') + '</div>'
+          + '</div>'
+          + (money_ok ? '<div class="t-price"><b>' + (t.price == null ? '—' : money(t.price)) + '</b><span>' + (t.price == null ? 'بدون سعر' : 'ج.م') + '</span></div>' : '')
+          + '</button>';
+      });
+      html += '</section>';
+    });
+    $('#days').innerHTML = html;
+    $('#emptyWrap').innerHTML = list.length ? '' : '<div class="empty"><div class="art"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18"/><path d="M5 17l1.5-6h11L19 17"/><path d="M8 11V7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4"/></svg></div><h3>' + (q ? 'مفيش نتيجة للبحث' : 'لسه مفيش رحلات') + '</h3><p>' + (q ? 'جرّبي اسم تاني.' : 'دوسي على «رحلة جديدة» وأول رحلة هتظهر هنا.') + '</p></div>';
+    $$('#days .trip').forEach(function (b) { b.onclick = function () { openDetail(b.dataset.id); }; });
+    var more = $('#loadOlder');
+    if (more) more.onclick = function () {
+      var d = new Date(state.rangeStart + 'T00:00:00');
+      d.setDate(d.getDate() - 21);
+      state.rangeStart = d.toISOString().slice(0, 10);
+      refresh();
+    };
+    var wrapMore = $('#moreWrap');
+    if (wrapMore) wrapMore.innerHTML = state.older > 0
+      ? '<button class="btn btn-ghost" id="loadOlder" style="width:100%;margin:10px 0 4px">عرض أيام أقدم (' + state.older + ' رحلة)</button>'
+      : '';
+  }
+
+  /* ---------- sheets ---------- */
+  function openSheet(sel) {
+    var s = $(sel); s.classList.add('open'); document.body.style.overflow = 'hidden';
+    setTimeout(function () {
+      if (sel === '#sheetForm' && map) { map.invalidateSize(); if (state.hotel && state.hotel.lat != null) { drawMap(); setTimeout(function () { if (map) map.invalidateSize(); }, 150); } }
+    }, 320);
+  }
+  function closeSheet(sel) { var s = $(sel); if (s) s.classList.remove('open'); document.body.style.overflow = ''; }
+
+  /* ---------- zone UI ---------- */
+  function renderZone() {
+    var zc = $('#zcZone'), why = $('#zcWhy'), ev = $('#zcEv'), act = $('#zcAct'), card = $('#zoneCard');
+    var h = state.hotel, sug = state.sug, chips = $('#zoneChips'), orEl = $('#zoneOr');
+    if (!h || h.lat == null) {
+      zc.textContent = '—'; zc.className = 'zc-zone';
+      why.textContent = 'المنطقة بتتحسب لوحدها من مكان الفندق على الخريطة. اختاري الفندق من نتايج البحث أو حطي الدبوس.';
+      ev.textContent = ''; act.innerHTML = ''; card.classList.remove('ok');
+      if (chips) chips.innerHTML = '';
+      if (orEl) orEl.hidden = true;
+      return;
+    }
+    var shown = state.zone || (sug ? sug.zone : null);
+    zc.textContent = shown ? ZONE_LABEL[shown] : '—';
+    zc.className = 'zc-zone' + (shown ? ' z-' + shown : '');
+    card.classList.add('ok');
+    why.textContent = 'المنطقة بتتحسب من مكان الفندق، مش خانة تتكتب.';
+    ev.textContent = 'الدليل: ' + nkm(h.d) + ' كم من وسط الغردقة' + (sug && sug.near ? ' · أقرب منطقة: ' + sug.near : '') + (sug ? ' · ' + sug.reason : '') + (h.manual ? ' · الدبوس محطوط بإيدك' : '');
+    var owner = state.me && state.me.role === 'owner';
+    act.innerHTML = owner
+      ? '<span class="zc-confirmed" style="color:var(--ink2)">انتي بس اللي تقدري تغيّريها</span>'
+      : '<span class="zc-confirmed" style="color:var(--ink2)">صاحبة الشغل بس اللي تغيّرها</span>';
+    if (owner) {
+      if (chips) chips.innerHTML = ZONES.map(function (z) {
+        return '<button type="button" class="chip' + (state.zone === z ? ' on' : '') + '" data-zone="' + esc(z) + '">' + esc(ZONE_LABEL[z]) + '</button>';
+      }).join('');
+      if (orEl) orEl.hidden = false;
+      if (chips) $$('.chip', chips).forEach(function (c) {
+        c.onclick = function () { state.zone = c.dataset.zone; state.zoneTouched = true; renderZone(); };
+      });
+    } else {
+      if (chips) chips.innerHTML = '';
+      if (orEl) orEl.hidden = true;
+    }
+  }
+
+  /* ---------- hotel search ---------- */
+  var searchTimer = null, searchSeq = 0;
+  function onHotelInput() {
+    var q = $('#fHotel').value.trim();
+    clearTimeout(searchTimer);
+    var res = $('#results');
+    if (state.hotel && (state.hotel.name || '') !== q) {
+      state.hotel = null; state.sug = null; state.zone = null;
+      $('#picked').classList.remove('show'); renderZone();
+    }
+    if (q.length < 2) { res.innerHTML = ''; return; }
+    $('#hotelHint').innerHTML = '<span class="spin"></span> بدوّر على "' + esc(q) + '"...';
+    searchTimer = setTimeout(function () {
+      var seq = ++searchSeq;
+      geocode(q).then(function (list) {
+        if (seq !== searchSeq) return;
+        if (!list.length) {
+          $('#hotelHint').textContent = 'مفيش نتيجة للاسم ده على الخريطة. جرّبي تكتبيه بالإنجليزي، أو حطي الدبوس بنفسك.';
+          res.innerHTML = '<button type="button" class="manual-btn" id="btnManualPin">مش لاقي الفندق — حطي الدبوس على الخريطة</button>';
+          var mb = $('#btnManualPin'); if (mb) mb.onclick = showManualMap;
+          return;
+        }
+        $('#hotelHint').textContent = list.length + ' نتيجة — دوسي على الفندق الصح:';
+        res.innerHTML = list.map(function (r, i) {
+          return '<button type="button" class="res" data-i="' + i + '"><span class="res-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>'
+            + '<span class="res-t"><b>' + esc(r.name) + (kindLabel(r.kind) ? '<span class="res-kind" style="display:inline-block;vertical-align:middle">' + esc(kindLabel(r.kind)) + '</span>' : '') + '</b><span>' + esc(r.addr) + '</span></span>'
+            + '<span class="res-km">' + nkm(r.d) + ' كم</span></button>';
+        }).join('');
+        $$('#results .res').forEach(function (btn) { btn.onclick = function () { pickHotel(list[Number(btn.dataset.i)]); }; });
+      });
+    }, 650);
+  }
+  function showManualMap() {
+    var name = $('#fHotel').value.trim();
+    state.hotel = { name: name || 'مكان', addr: '', lat: null, lon: null, manual: true };
+    state.zone = null; state.sug = null;
+    $('#results').innerHTML = '';
+    $('#hotelHint').textContent = 'دوسي على مكان الفندق على الخريطة، وأنا هحسب المسافة وأقترح المنطقة.';
+    $('#picked').classList.add('show');
+    $('#pkName').textContent = state.hotel.name;
+    $('#pkAddr').textContent = 'الدبوس لسه مش محطوط';
+    $('#pkKm').textContent = 'دوسي على الخريطة تحت';
+    var mn = $('#mapNote'); if (mn) mn.textContent = 'دوسي على مكان الفندق على الخريطة عشان أحسب المسافة.';
+    ensureMap();
+    if (map) { map.setView(HURGHADA, 11, { animate: false }); setTimeout(function () { map.invalidateSize(); }, 150); }
+    renderZone();
+  }
+  function pickHotel(r) {
+    state.hotel = { name: r.name, addr: r.addr, lat: r.lat, lon: r.lon };
+    state.zone = null; state.sug = null; state.zoneTouched = false;
+    $('#fHotel').value = r.name;
+    $('#results').innerHTML = '';
+    $('#hotelHint').textContent = 'لو ده مش الفندق الصح، غيّري الاسم أو دوسي على الخريطة وحطي الدبوس بنفسك.';
+    afterCoords();
+  }
+  function afterCoords() {
+    var h = state.hotel;
+    if (!h || h.lat == null) { renderZone(); return; }
+    h.d = km(HURGHADA, [h.lat, h.lon]);
+    state.sug = suggestZone(h.lat, h.lon);
+    if (!state.zoneTouched) state.zone = state.sug.zone;
+    $('#pkName').textContent = h.name || '—';
+    $('#pkAddr').textContent = h.addr || 'إحداثيات محفوظة';
+    $('#pkKm').textContent = 'على ' + nkm(h.d) + ' كم من وسط الغردقة · ' + nkm(km(AIRPORT, [h.lat, h.lon])) + ' كم من المطار';
+    $('#picked').classList.add('show');
+    drawMap(); renderZone();
+    var f = $('#mapFallback'); if (f) f.style.display = 'none';
+  }
+
+  /* ---------- form ---------- */
+  function applyTypeMode() {
+    var isOver = state.type === 'أوفر داي';
+    var lbl = document.querySelector('label[for="fHotel"]');
+    if (lbl) lbl.textContent = isOver ? 'المكان' : 'اسم الفندق';
+    var hint = $('#hotelHint'); if (hint) hint.style.display = isOver ? 'none' : 'block';
+    var fi = $('#fHotel');
+    if (fi) { fi.placeholder = isOver ? 'مثال: القاهره / الاقصر' : 'مثال: Titanic Palace'; if (isOver) fi.setAttribute('list', 'placeList'); else fi.removeAttribute('list'); }
+    $('#results').innerHTML = '';
+    var zc = $('#zoneCard'); if (zc) zc.style.display = isOver ? 'none' : 'block';
+    var mn = $('#mapNote'); if (mn) mn.style.display = isOver ? 'none' : 'block';
+    var pw = $('#pickupWrap'); if (pw) pw.hidden = !isOver;
+    var picked = $('#picked'); if (picked) picked.classList.toggle('show', !isOver && !!(state.hotel && state.hotel.lat != null));
+    if (isOver) { state.sug = null; state.zone = null; }
+  }
+  function openForm(trip, opts) {
+    state.priceOnly = !!(opts && opts.priceOnly);
+    state.editId = trip ? trip.id : null;
+    state.hotel = trip && trip.lat != null ? { name: trip.hotel, addr: trip.addr || '', lat: trip.lat, lon: trip.lon } : null;
+    state.zone = trip ? trip.zone : null;
+    state.zoneTouched = !!(trip && trip.zoneMode === 'manual');
+    state.type = trip ? trip.type : null;
+    state.legs = trip ? trip.legs : null;
+    state.vehicle = trip ? trip.vehicle : null;
+    state.sug = null;
+    $('#formTitle').textContent = state.priceOnly ? 'تعديل السعر' : (trip ? 'تعديل الرحلة' : 'رحلة جديدة');
+    $('#btnSave').textContent = state.priceOnly ? 'حفظ السعر' : (trip ? 'حفظ التعديل' : 'حفظ الرحلة');
+    $('#fDate').value = trip ? trip.date : todayISO();
+    $('#fTime').value = trip ? trip.time : '';
+    $('#fHotel').value = trip ? trip.hotel : '';
+    $('#fDriver').value = trip ? (trip.driver || '') : '';
+    $('#fDriverName').value = trip ? (trip.driverName || '') : '';
+    $('#fPickup').value = trip ? (trip.pickup || '') : '';
+    $('#fPrice').value = trip && trip.price != null ? trip.price : '';
+    $('#results').innerHTML = '';
+    renderType(); renderLegs(); renderVehicleChips();
+    applyTypeMode();
+    var isDriverRole = state.me && state.me.role === 'driver';
+    lockFields(state.priceOnly || isDriverRole);
+    if (isDriverRole) {
+      $('#fDriverName').disabled = false; $('#fDriverName').classList.remove('locked');
+      $('#fDriver').disabled = false; $('#fDriver').classList.remove('locked');
+      $('#formTitle').textContent = 'بيانات السواق';
+      $('#btnSave').textContent = 'حفظ';
+    }
+    var priceFld = $('#fPrice') ? $('#fPrice').closest('.fld') : null;
+    var priceCard = priceFld ? priceFld.closest('.card') : null;
+    if (priceCard) priceCard.hidden = !state.moneyVisible;
+    if (state.hotel && state.hotel.lat != null) { $('#picked').classList.add('show'); afterCoords(); } else { $('#picked').classList.remove('show'); renderZone(); }
+    if (state.priceOnly && state.moneyVisible) setTimeout(function () { var pf = $('#fPrice'); if (pf) { pf.focus(); try { pf.select(); } catch (e) {} } }, 380);
+    openSheet('#sheetForm');
+  }
+  function lockFields(on) {
+    ['#fDate', '#fTime', '#fHotel', '#fDriver', '#fDriverName', '#fPickup'].forEach(function (sel) {
+      var el = $(sel); if (!el) return; el.disabled = on; el.classList.toggle('locked', on);
+    });
+    $$('#segType .seg-btn, #segLegs .seg-btn, #vehicleChips .chip, #zoneChips .chip').forEach(function (b) { b.classList.toggle('locked', on); });
+  }
+  function renderType() { $$('#segType .seg-btn').forEach(function (b) { b.classList.toggle('on', b.dataset.type === state.type); }); applyTypeMode(); }
+  function renderLegs() { $$('#segLegs .seg-btn').forEach(function (b) { b.classList.toggle('on', Number(b.dataset.legs) === Number(state.legs)); }); }
+  function renderVehicleChips() {
+    $('#vehicleChips').innerHTML = VEHICLES.map(function (v) {
+      return '<button type="button" class="chip' + (state.vehicle === v ? ' on' : '') + '" data-veh="' + esc(v) + '">' + esc(v) + '</button>';
+    }).join('');
+    $$('#vehicleChips .chip').forEach(function (c) { c.onclick = function () { state.vehicle = c.dataset.veh; renderVehicleChips(); }; });
+  }
+
+  function saveForm() {
+    if (state.priceOnly) {
+      var p = $('#fPrice').value === '' ? null : Number($('#fPrice').value);
+      api('PATCH', '/trips/' + state.editId, { price: p }).then(function () {
+        closeSheet('#sheetForm'); state.priceOnly = false; state.editId = null;
+        return refresh();
+      }).then(function () { toast('السعر اتحفظ'); }).catch(function (e) { toast(e.message); });
+      return;
+    }
+    var body = {
+      date: $('#fDate').value, time: $('#fTime').value, type: state.type,
+      hotel: $('#fHotel').value.trim(),
+      addr: state.hotel ? state.hotel.addr : '',
+      lat: state.hotel && state.hotel.lat != null ? state.hotel.lat : null,
+      lon: state.hotel && state.hotel.lon != null ? state.hotel.lon : null,
+      distKm: state.hotel && state.hotel.lat != null ? Math.round(km(HURGHADA, [state.hotel.lat, state.hotel.lon]) * 10) / 10 : null,
+      zone: state.type === 'أوفر داي' ? null : state.zone,
+      zoneMode: state.zoneTouched ? 'manual' : 'auto',
+      vehicle: state.vehicle, legs: Number(state.legs) || 1,
+      driverName: $('#fDriverName').value.trim(), driver: $('#fDriver').value.trim(),
+      pickup: state.type === 'أوفر داي' ? $('#fPickup').value.trim() : '',
+      price: $('#fPrice').value === '' ? null : Number($('#fPrice').value)
+    };
+    var missing = [];
+    if (!body.date) missing.push('التاريخ');
+    if (!body.time) missing.push('الوقت');
+    if (!body.type) missing.push('نوع الرحلة');
+    if (!body.hotel) missing.push(state.type === 'أوفر داي' ? 'المكان' : 'اسم الفندق');
+    if (!body.vehicle) missing.push('نوع العربية');
+    if (!body.legs) missing.push('عدد الفردات');
+    if (missing.length) { toast('ناقص: ' + missing.join('، ')); return; }
+    var req = state.editId ? api('PATCH', '/trips/' + state.editId, body) : api('POST', '/trips', body);
+    req.then(function () {
+      closeSheet('#sheetForm'); state.editId = null;
+      return refresh();
+    }).then(function () { toast('اتحفظ'); }).catch(function (e) { toast(e.message); });
+  }
+
+  /* ---------- detail ---------- */
+  function openDetail(id) {
+    var t = state.trips.filter(function (x) { return x.id === id; })[0];
+    if (!t) return;
+    var rows = '';
+    function row(k, v) { if (v === undefined || v === null || v === '') return; rows += '<div class="dl"><span>' + k + '</span><b>' + v + '</b></div>'; }
+    var cn = t.status === 'cancelled';
+    row('التاريخ', esc(fmtDate(t.date)) + ' · ' + esc(t.date));
+    row('الوقت', esc(t.time || '—'));
+    row('نوع الرحلة', esc(t.type || '—'));
+    if (t.type !== 'أوفر داي') row('المنطقة', esc(ZONE_LABEL[t.zone] || t.zone || '—'));
+    if (t.type === 'أوفر داي' && t.pickup) row('فنادق التجميع', esc(t.pickup));
+    row('نوع العربية', esc(t.vehicle || '—'));
+    row('عدد الفردات', Number(t.legs) === 2 ? 'فردتان' : 'فردة');
+    row('اسم السواق', esc(t.driverName || '—'));
+    row('رقم السواق', t.driver ? '<a href="tel:' + esc(t.driver) + '" style="color:var(--brand);text-decoration:none">' + esc(t.driver) + '</a>' : '—');
+    if (state.moneyVisible) row('السعر', t.price == null ? '<span style="color:var(--ink3)">لسه من غير سعر</span>' : esc(money(t.price)) + ' ج.م');
+    if (t.type !== 'أوفر داي') {
+      row('المسافة من الغردقة', t.distKm != null ? nkm(t.distKm) + ' كم' : '—');
+    }
+    row('اتضافت', esc(fmtDateTime(t.createdAt)) + ' — ' + esc(t.createdBy || ''));
+    if (t.updatedAt && (t.history || []).length > 1) row('آخر تعديل', esc(fmtDateTime(t.updatedAt)) + ' — ' + esc(t.updatedBy || ''));
+    var hist = (t.history || []).slice().reverse().map(function (e) {
+      var what;
+      if (e.act === 'create') what = 'الرحلة اتضافت';
+      else if (e.act === 'cancel') what = 'الرحلة اتلغت';
+      else if (e.act === 'depart') what = 'الرحلة طلعت';
+      else if (e.act === 'restore') what = 'الرحلة رجعت شغالة';
+      else what = 'اتعدّل: ' + ((e.fields && e.fields.length) ? e.fields.join('، ') : '—');
+      return '<div class="hist-row' + (e.act === 'create' ? ' dim' : '') + '"><span class="hist-dot"></span><div class="hist-b"><b>' + esc(what) + '</b><span>' + esc(fmtDateTime(e.at)) + ' · ' + esc(e.by || '') + '</span></div></div>';
+    }).join('');
+    $('#detailBody').innerHTML =
+      (cn ? '<div class="cancel-banner">الرحلة دي ملغية — ' + esc(t.cancelledBy || '') + ' · ' + esc(fmtDateTime(t.cancelledAt)) + '</div>' : '')
+      + '<div class="detail-hero"><h3>' + esc(t.hotel || '—') + '</h3>'
+      + '<p>' + esc(fmtDate(t.date)) + ' · ' + esc(t.time || '') + ' · ' + esc(t.type || '') + '</p>'
+      + (state.moneyVisible ? (t.price == null ? '<div class="amt" style="font-size:18px;opacity:.85">بدون سعر</div>' : '<div class="amt">' + money(t.price) + ' <span style="font-size:13px;font-weight:500">ج.م</span></div>') : '<div class="amt" style="font-size:18px;opacity:.75">المبلغ مخفي</div>')
+      + '</div>'
+      + '<div class="card" style="padding:4px 14px">' + rows + '</div>'
+      + '<div class="card"><p class="card-t">سجل التعديلات</p><div class="hist">' + (hist || '<p class="hint" style="margin:0">لسه مفيش تعديلات.</p>') + '</div></div>';
+
+    var role = state.me ? state.me.role : '';
+    var foot = '';
+    if (role === 'ahmed') foot = '<p class="hint" style="margin:0;text-align:center;width:100%">عرض بس. أي تعديل بيبان في سجل التعديلات.</p>';
+    else if (role === 'driver') foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">اسم ورقم السواق</button>';
+    else if (role === 'owner') foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">تعديل السعر</button>'
+      + '<button class="btn btn-ghost" id="btnDeparted">' + (t.departedAt ? 'طلعت ✓' : 'طلعت') + '</button>'
+      + '<button class="btn btn-ghost" id="btnCancelTrip">' + (cn ? 'إرجاع' : 'إلغاء') + '</button>'
+      + '<button class="btn btn-ghost" id="btnDel" style="color:#b91c1c;border-color:#fecaca">حذف</button>';
+    else foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">تعديل</button>'
+      + '<button class="btn btn-ghost" id="btnDeparted">' + (t.departedAt ? 'طلعت ✓' : 'طلعت') + '</button>'
+      + '<button class="btn btn-ghost" id="btnCancelTrip" style="color:#b91c1c;border-color:#fecaca">' + (cn ? 'إرجاع' : 'إلغاء') + '</button>';
+    $('#detailFoot').innerHTML = foot;
+    var be = $('#btnEdit');
+    if (be) be.onclick = function () { closeSheet('#sheetDetail'); setTimeout(function () { openForm(t, role === 'owner' ? { priceOnly: true } : undefined); }, 200); };
+    var bc = $('#btnCancelTrip');
+    if (bc) bc.onclick = function () {
+      if (!cn && !confirm('تلغي الرحلة دي؟ هتفضل ظاهرة ومعلّمة «ملغية».')) return;
+      api('POST', '/trips/' + t.id + (cn ? '/restore' : '/cancel')).then(function () { closeSheet('#sheetDetail'); return refresh(); })
+        .then(function () { toast(cn ? 'الرحلة رجعت شغالة' : 'الرحلة اتلغت'); }).catch(function (e) { toast(e.message); });
+    };
+    var bd = $('#btnDeparted');
+    if (bd) bd.onclick = function () {
+      if (!confirm('تسجّلي إن الرحلة دي طلعت؟ هيتبعت تنبيه لأحمد.')) return;
+      api('POST', '/trips/' + t.id + '/depart').then(function () { closeSheet('#sheetDetail'); return refresh(); })
+        .then(function () { toast('اتسجل إن الرحلة طلعت'); }).catch(function (e) { toast(e.message); });
+    };
+    var bx = $('#btnDel');
+    if (bx) bx.onclick = function () {
+      if (!confirm('تحذفي الرحلة نهائي؟')) return;
+      api('DELETE', '/trips/' + t.id).then(function () { closeSheet('#sheetDetail'); return refresh(); })
+        .then(function () { toast('الرحلة اتحذفت'); }).catch(function (e) { toast(e.message); });
+    };
+    openSheet('#sheetDetail');
+  }
+
+  /* ---------- alerts ---------- */
+  function renderAlertBadge() {
+    var dot = $('#alertDot'); if (!dot) return;
+    var seen = '';
+    try { seen = localStorage.getItem(SEEN_KEY) || ''; } catch (e) {}
+    var n = state.alerts.filter(function (a) { return a.at > seen; }).length;
+    dot.textContent = n > 9 ? '9+' : String(n);
+    dot.style.display = n ? 'grid' : 'none';
+  }
+  function alertMeta(a) {
+    if (a.kind === 'cancel') return { t: 'رحلة اتلغت', c: '#dc2626', ic: '✕' };
+    if (a.kind === 'restore') return { t: 'رحلة رجعت شغالة', c: '#0f766e', ic: '↺' };
+    if (a.kind === 'depart') return { t: 'رحلة طلعت', c: '#0284c7', ic: '↗' };
+    return { t: 'تنبيه', c: '#5c6f7a', ic: '•' };
+  }
+  function renderAlerts() {
+    var w = $('#alertsList'); if (!w) return;
+    if (!state.alerts.length) { w.innerHTML = '<p class="hint" style="text-align:center;margin:24px 0">مفيش تنبيهات لسه.</p>'; return; }
+    w.innerHTML = state.alerts.map(function (a) {
+      var m = alertMeta(a);
+      return '<div class="card" style="padding:12px;margin-bottom:8px"><div style="display:flex;gap:9px;align-items:flex-start">'
+        + '<span style="width:26px;height:26px;border-radius:9px;background:' + m.c + '1a;color:' + m.c + ';display:grid;place-items:center;font-weight:800;flex:0 0 auto">' + m.ic + '</span>'
+        + '<div style="flex:1;min-width:0"><b style="font-size:13px;color:' + m.c + '">' + m.t + '</b>'
+        + '<div style="font-size:12.5px;font-weight:700;margin-top:2px">' + esc(a.hotel || '—') + '</div>'
+        + '<div style="font-size:12px;color:var(--ink2);margin-top:4px;font-weight:700">' + esc(a.time || '--:--') + ' · ' + esc(a.vehicle || '—') + ' · ' + (Number(a.legs) === 2 ? 'فردتان' : 'فردة') + (a.type ? ' · ' + esc(a.type) : '') + (a.zone ? ' · ' + esc(ZONE_LABEL[a.zone] || a.zone) : '') + '</div>'
+        + '<div style="font-size:12px;color:var(--ink2);margin-top:2px">السواق: ' + (a.driver ? '<a href="tel:' + esc(a.driver) + '" style="color:var(--brand);text-decoration:none;font-weight:700">' + esc(a.driver) + '</a>' : '<span style="color:var(--ink3)">مش مسجل</span>') + (a.driverName ? ' · ' + esc(a.driverName) : '') + '</div>'
+        + '<div style="font-size:11px;color:var(--ink3);margin-top:3px">' + esc(a.date || '') + ' · ' + esc(fmtDateTime(a.at)) + (a.by ? ' · ' + esc(a.by) : '') + '</div>'
+        + '</div></div></div>';
+    }).join('');
+  }
+  function subscribePush() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) { toast('الموبايل ده مش بيدعم الإشعارات'); return; }
+    api('GET', '/push/key').then(function (k) {
+      if (!k.key) { toast('الإشعارات مش متظبطة على السيرفر'); return; }
+      return navigator.serviceWorker.register('/sw.js').then(function () {
+        return navigator.serviceWorker.ready;
+      }).then(function (reg) {
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64(k.key) });
+      }).then(function (sub) {
+        return api('POST', '/push/subscribe', sub.toJSON ? sub.toJSON() : sub);
+      }).then(function () { toast('الإشعارات اتشغلت على الموبايل ده'); });
+    }).catch(function (e) { toast('مش قادر أشغّل الإشعارات'); });
+  }
+  function urlBase64(s) {
+    var p = '='.repeat((4 - s.length % 4) % 4);
+    var b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/'));
+    var arr = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) arr[i] = b.charCodeAt(i);
+    return arr;
+  }
+
+  /* ---------- accounts ---------- */
+  var accUnlocked = false;
+  function renderAccGate() {
+    var role = state.me ? state.me.role : '';
+    var lock = $('#accLock'), body = $('#accBody'), t = $('#accLockTitle'), tx = $('#accLockText'), btn = $('#btnAccAction');
+    if (role === 'ops' || !role) {
+      lock.hidden = false; body.hidden = true;
+      t.textContent = 'الصفحة دي مش لك';
+      tx.textContent = 'صفحة الحسابات بين صاحبة الشغل وأحمد ١٧ بس.';
+      btn.hidden = true;
+      return;
+    }
+    if (accUnlocked) { lock.hidden = true; body.hidden = false; return; }
+    lock.hidden = false; body.hidden = true;
+    btn.hidden = false;
+    btn.onclick = function () { openPinSheet(getPinHash() ? 'unlock' : 'set'); };
+    if (!getPinHash()) {
+      t.textContent = 'اعملي باسورد لصفحة الحسابات';
+      tx.textContent = 'حطي باسورد انتي بس اللي تعرفيه، وهيتطلب منك كل مرة تفتحيها. (ده قفل إضافي على الموبايل فوق حسابك في التطبيق.)';
+      btn.textContent = 'اعملي الباسورد';
+    } else {
+      t.textContent = 'الصفحة مقفولة';
+      tx.textContent = 'ادخلي الباسورد اللي انتي حطيتيه.';
+      btn.textContent = 'افتحي بالباسورد';
+    }
+  }
+  var pinMode = 'unlock';
+  function openPinSheet(mode) {
+    pinMode = mode;
+    $('#pinErr').classList.remove('show');
+    $('#pin1').value = ''; $('#pin2').value = '';
+    var isSet = mode === 'set';
+    $('#pinTitle').textContent = isSet ? 'باسورد جديد لصفحة الحسابات' : 'ادخلي باسورد الحسابات';
+    $('#pinHint').textContent = isSet ? 'اختاري باسورد (٤ أرقام أو أكتر).' : 'الباسورد اللي حطيتيه.';
+    $('#pin2Wrap').hidden = !isSet;
+    $('#btnPinGo').textContent = isSet ? 'حفظ وفتح' : 'فتح';
+    $('#btnForgotPin').hidden = isSet || !getPinHash();
+    $('#pinNote').textContent = 'ده قفل على الموبايل ده. الحماية الحقيقية بقت من حسابك في السيرفر.';
+    openSheet('#sheetPin');
+  }
+  function submitPin() {
+    var v = $('#pin1').value.trim(), err = $('#pinErr');
+    err.classList.remove('show');
+    if (pinMode === 'set') {
+      if (v.length < 4) { err.textContent = '٤ أرقام على الأقل'; err.classList.add('show'); return; }
+      if (v !== $('#pin2').value.trim()) { err.textContent = 'الباسوردين مش زي بعض'; err.classList.add('show'); return; }
+      savePinHash(v); accUnlocked = true; closeSheet('#sheetPin'); renderAccGate(); renderAcc(); toast('الباسورد اتحفظ'); return;
+    }
+    if (hashPin(v) !== getPinHash()) { err.textContent = 'الباسورد غلط'; err.classList.add('show'); $('#pin1').value = ''; return; }
+    accUnlocked = true; closeSheet('#sheetPin'); renderAccGate(); renderAcc(); toast('اتفتحت');
+  }
+  function renderAcc() {
+    if (!state.moneyVisible) return;
+    api('GET', '/accounts').then(function (d) {
+      $('#accMoney').textContent = money(d.total);
+      $('#accPriced').textContent = d.pricedCount;
+      $('#accUnpriced').textContent = d.unpricedCount;
+      $('#accCancelled').textContent = d.cancelledCount;
+      var html = '';
+      (d.days || []).forEach(function (day) {
+        html += '<section class="day"><div class="day-head"><div class="day-top"><div class="day-date"><b>' + esc(fmtDate(day.date)) + '</b><span>' + esc(day.date) + '</span></div>'
+          + '<span class="sum-chip money"><b>' + money(day.total) + '</b> ج.م</span></div></div>';
+        day.trips.slice().sort(function (a, b) { return (a.time || '').localeCompare(b.time || ''); }).forEach(function (t) {
+          html += '<button class="trip" data-accid="' + esc(t.id) + '"><div class="t-time"><b>' + esc(t.time || '--:--') + '</b><span>' + esc(t.vehicle || '') + '</span></div>'
+            + '<div class="t-main"><p class="t-hotel">' + esc(t.hotel || '—') + '</p><div class="t-meta">' + typeTag(t.type) + '<span class="tag legs">' + (Number(t.legs) === 2 ? 'فردتان' : 'فردة') + '</span></div>'
+            + '<div class="t-sub">' + (t.driverName ? '<i>' + esc(t.driverName) + '</i>' : '') + (t.driver ? '<i>' + esc(t.driver) + '</i>' : '') + '</div></div>'
+            + '<div class="t-price"><b>' + money(t.price) + '</b><span>ج.م</span></div></button>';
+        });
+        html += '</section>';
+      });
+      if ((d.unpriced || []).length) {
+        html += '<section class="day"><div class="day-head"><div class="day-top"><div class="day-date"><b>رحلات من غير سعر</b><span>لسه محتاجة سعر منك</span></div>'
+          + '<span class="sum-chip" style="background:#fef6e7;border-color:#fbe3b6;color:#b45309"><b>' + d.unpriced.length + '</b></span></div></div>';
+        d.unpriced.forEach(function (t) {
+          html += '<button class="trip" data-accid="' + esc(t.id) + '"><div class="t-time"><b>' + esc(t.time || '--:--') + '</b><span>' + esc(t.vehicle || '') + '</span></div>'
+            + '<div class="t-main"><p class="t-hotel">' + esc(t.hotel || '—') + '</p><div class="t-meta">' + typeTag(t.type) + '<span class="tag warn">بدون سعر</span></div>'
+            + '<div class="t-sub">' + (t.driverName ? '<i>' + esc(t.driverName) + '</i>' : '') + '<i>' + esc(t.date || '') + '</i></div></div>'
+            + '<div class="t-price"><b>—</b><span>حددي السعر</span></div></button>';
+        });
+        html += '</section>';
+      }
+      if (!html) html = '<div class="empty" style="padding:28px 16px"><h3>لسه مفيش حسابات</h3><p>أول ما تحددي سعر لأي رحلة، هتظهر هنا لوحدها.</p></div>';
+      $('#accLedger').innerHTML = html;
+      $$('#accLedger .trip').forEach(function (btn) {
+        btn.onclick = function () {
+          var t = state.trips.filter(function (x) { return x.id === btn.dataset.accid; })[0];
+          if (!t) return;
+          if (state.me.role === 'owner') openForm(t, { priceOnly: true }); else openDetail(t.id);
+        };
+      });
+    }).catch(function () {});
+  }
+
+  /* ---------- export ---------- */
+  function exportXlsx() {
+    if (!state.moneyVisible) { toast('التصدير لصاحبة الشغل بس'); return; }
+    var trips = state.trips.slice().sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
+    if (!trips.length) { toast('مفيش رحلات تتصدّر'); return; }
+    try {
+      var bytes = buildXlsx(trips);
+      var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'A17-trips-' + todayISO() + '.xlsx';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      toast('الملف اتصدّر');
+    } catch (e) { toast('التصدير فشل'); }
+  }
+
+  /* ---------- pages ---------- */
+  function switchPage(p) {
+    $('#pageOps').hidden = p !== 'ops';
+    $('#pageAcc').hidden = p !== 'acc';
+    $$('.nav-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.page === p); });
+    if (p === 'acc') { renderAccGate(); if (accUnlocked) renderAcc(); }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ---------- wiring ---------- */
+  function wire() {
+    $('#loginBtn').onclick = doLogin;
+    $('#loginPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+    $('#logoutBtn').onclick = doLogout;
+    $('#pushBtn').onclick = subscribePush;
+    $('#btnAdd').onclick = function () { openForm(null); };
+    $('#btnExport').onclick = exportXlsx;
+    $('#btnExportTop').onclick = exportXlsx;
+    $('#btnSave').onclick = saveForm;
+    $('#q').addEventListener('input', renderList);
+    $('#fHotel').addEventListener('input', onHotelInput);
+    $('#segType').addEventListener('click', function (e) {
+      var b = e.target.closest('.seg-btn'); if (!b) return;
+      if (b.classList.contains('locked')) return;
+      state.type = b.dataset.type;
+      if (state.type === 'أوفر داي' && state.hotel) state.hotel = { name: $('#fHotel').value.trim(), addr: '', lat: null, lon: null };
+      renderType();
+    });
+    $('#segLegs').addEventListener('click', function (e) {
+      var b = e.target.closest('.seg-btn'); if (!b) return;
+      state.legs = Number(b.dataset.legs); renderLegs();
+    });
+    $$('[data-close]').forEach(function (el) {
+      el.addEventListener('click', function () { var s = el.closest('.sheet'); if (s) closeSheet('#' + s.id); });
+    });
+    $$('.nav-btn').forEach(function (b) { b.onclick = function () { switchPage(b.dataset.page); }; });
+    $('#btnAlerts').onclick = function () {
+      renderAlerts(); openSheet('#sheetAlerts');
+      try { localStorage.setItem(SEEN_KEY, new Date().toISOString()); } catch (e) {}
+      setTimeout(renderAlertBadge, 200);
+    };
+    $('#btnPinGo').onclick = submitPin;
+    $('#pin1').addEventListener('keydown', function (e) { if (e.key === 'Enter') { if (!$('#pin2Wrap').hidden) $('#pin2').focus(); else submitPin(); } });
+    $('#pin2').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitPin(); });
+    $('#btnForgotPin').onclick = function () { if (!confirm('تمسحي الباسورد؟')) return; clearPinHash(); accUnlocked = false; closeSheet('#sheetPin'); renderAccGate(); };
+    $('#btnChangePin').onclick = function () { openPinSheet('set'); };
+    var imp = $('#importFile');
+    if (imp) imp.onchange = function () {
+      var f = imp.files && imp.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var payload = null;
+        try { payload = JSON.parse(rd.result); } catch (e) { toast('الملف مش مقروء'); return; }
+        var trips = payload.trips || payload;
+        if (!Array.isArray(trips)) { toast('الملف مش فيه رحلات'); return; }
+        api('POST', '/import', { trips: trips }).then(function (r) {
+          toast('اتضاف ' + r.added + ' رحلة، واتخطى ' + r.skipped);
+          return refresh();
+        }).catch(function (e) { toast(e.message); });
+      };
+      rd.readAsText(f);
+    };
+    $('#btnLockAcc').onclick = function () { accUnlocked = false; renderAccGate(); switchPage('ops'); toast('الصفحة اتقفلت'); };
+    $('#fDate').value = todayISO();
+  }
+
+  /* ---------- boot ---------- */
+  wire();
+  api('GET', '/me').then(function (me) {
+    state.me = me; hideLogin(); renderIdentity(); return refresh();
+  }).catch(function () { showLogin(); });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+  }
+})();

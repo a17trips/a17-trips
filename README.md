@@ -1,0 +1,108 @@
+# A17 trips — server version
+
+Same app she approved (same screens, same look), but with a real backend:
+
+- one shared dataset instead of per-phone storage
+- a real account per person (her, Ahmed 17, and as many operations people as she wants)
+- the permission model enforced on the server, not in the browser
+- notifications that reach Ahmed's phone when a trip departs or gets cancelled
+
+## Roles (enforced server-side)
+
+| Role | Sees | Can do |
+|---|---|---|
+| `owner` (her) | everything, all money, all totals, accounts page | edit **price only** on a trip, delete a trip, mark departed / cancel, export, import, accounts page |
+| `ahmed` | trips with prices and totals, accounts page, alerts | nothing (read-only everywhere) |
+| `ops` (each operations person) | trips **without any money** and without totals | add a trip, edit a trip's data, mark departed / cancel |
+| `driver` (driver-details role) | trips **without any money**, no totals, no alerts | **only** the driver's name and phone number on a trip — nothing else: cannot add, edit anything else, cancel or delete |
+
+Cancelled trips stay visible with the red mark and are excluded from every total.
+The accounts page is fed from the priced trips and still asks for her local passcode as a second lock.
+
+## Branding
+
+The ALAMID Travel Egypt logo (horizontal, white, transparent PNG) is part of the app:
+
+- **Login screen** — the logo sits above the sign-in card, white on the turquoise gradient.
+- **App header** — the logo sits inside a small turquoise plate at the top right (first element in RTL), so the white logo always has its own coloured background and never lands on a light surface.
+
+The file is `public/logo.png` (816x282). Replace that one file to change the logo everywhere; nothing else needs editing.
+
+## Run it locally
+
+```bash
+npm install
+node seed.js          # creates her + Ahmed + one ops account, prints the passwords once
+npm start             # http://localhost:8080
+```
+
+Add as many operations people (and driver-detail people) as she needs — there is no seat limit; accounts live in the same database:
+
+```bash
+node add-user.js ops3@a17.local "محمود" ops
+node add-user.js drv1@a17.local "محمد سيد" driver
+```
+
+Amounts are always printed in full with thousands separators (e.g. 512,340 ج.م), never abbreviated or rounded.
+
+## Storage
+
+- no `DATABASE_URL` → everything is kept in `data.json` next to the code (fine locally or on a server with a disk).
+- with `DATABASE_URL` → one `jsonb` row in Postgres (`a17_state`), created automatically. This is what the free hosting plan below uses, because free app hosts have no permanent disk.
+
+Volume is small for this design: 2,500 trips a month (70+ on a heavy day) is a few MB. The trips API is queried by date window — default the last 21 days, with «عرض أيام أقدم» to page back — and the accounts API by month, so no screen ever pulls a whole year at once.
+
+## Deploy free (no card, no paid plan)
+
+Recommended pair — both have a genuinely free tier and neither asks for a card:
+
+1. **Neon** (neon.tech) — free Postgres. Create a project, copy the connection string.
+2. **Render** (render.com) — free Web Service. Connect the repo, build `npm install`, start `npm start`.
+   - Environment variables: `DATABASE_URL` = the Neon string, `SECURE_COOKIE=1`.
+   - After the first deploy, run `node seed.js` once from the Render shell to create the accounts.
+
+Free-tier facts worth knowing, honestly:
+
+- Render's free service sleeps after ~15 minutes without traffic; the first open after that takes ~30-50 seconds, then it is fast. Her app is used during the working day, so this is a small annoyance, not a blocker.
+- Neon free: 0.5 GB storage, plenty here.
+- No credit card on either. Nothing expires, but both free tiers can throttle or pause under heavy use; for this volume it will not matter.
+- The URL will look like `https://a17-trips.onrender.com`. She can add it to her phone's home screen (Safari/Chrome → Add to Home Screen) and it opens full screen like an app.
+
+All hosting accounts are opened **in the company's name, ALAMID Travel Egypt** — the Neon project and the Render account should be created with a company email (e.g. `ops@alamid...`), not a personal one, so the app, the database and the billing relationship belong to the company.
+
+`render.yaml` is included so the Render service can be created from the blueprint instead of clicking through the form.
+
+## Notifications
+
+- Web Push (VAPID). Keys are generated on first boot and stored in the database.
+- Each phone opts in once with the «شغّل الإشعارات على الموبايل ده» button (inside the alerts sheet). iOS requires the site to be added to the home screen first, iOS 16.4+.
+- Ahmed gets an alert when a trip is marked as departed and when a trip is cancelled, with hotel, time, vehicle, legs, trip type, zone and the driver's number.
+- Nothing is simulated: if the phone has not opted in, no notification appears; the in-app bell still shows the alert.
+
+## Moving her existing trips over
+
+The prototype kept trips on her phone. To bring them across:
+
+1. Open the old file (`a17-trips-app.html`), go to **الحسابات**, and tap **نسخة احتياطية (JSON)** — it downloads `A17-trips-backup-YYYY-MM-DD.json`.
+2. In the new app (as her), open **الحسابات → استيراد من النسخة القديمة** and pick that file.
+3. It adds every trip that is not already there (duplicates are matched on date + time + hotel + driver) and reports how many were added and skipped.
+
+## Files
+
+```
+server.js          HTTP server, API, roles, push
+db.js              storage: data.json or Postgres jsonb
+seed.js            creates the first accounts, prints passwords once
+add-user.js        adds one person (unlimited)
+public/index.html  the app (same markup and CSS as the approved prototype)
+public/app.js      the app logic, talking to the API
+public/sw.js       service worker, push only
+public/logo.png    ALAMID Travel Egypt logo (white, transparent)
+render.yaml        Render blueprint for the free deploy
+```
+
+## What is deliberately not here yet
+
+- The accounts page still holds only the priced-trip ledger (her own lines: تحصيل، مصاريف، خزنة) — she has not defined them.
+- No password reset by email (no mail server on the free tier). Her fix today: `node add-user.js` with the same email fails, so use a new email, or reset the row by hand.
+- No audit of sign-ins.
