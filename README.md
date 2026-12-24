@@ -48,12 +48,13 @@ The file is `public/logo.png` (816x282). Replace that one file to change the log
 
 ## «من / وإلى» (was: فنادق التجميع)
 
-For **أوفر داي** trips the old «فنادق التجميع» text field is replaced by a route block:
+The old «فنادق التجميع» text field is replaced by a route block on **every trip type** (بحر، مطار، جولة، أوفر داي، تجميعة):
 
 - **من** — one or more pickup hotels. Each one is added through the same hotel search as the rest of the app, so its coordinates (and therefore its zone) come with it. Add as many as the trip needs, remove any with ✕.
 - **إلى** — typed by hand, Arabic allowed (`القاهره`, `الاقصر`, `مطار الغردقة`…). The lookup resolves Arabic place names, and unlike the hotel search it is **not limited to the Hurghada area**: it searches all of Egypt (Nominatim in Arabic, then Photon as a fallback). Picking a result stores its coordinates; if nothing is found, the typed name is still saved.
 - The trip's `hotel` field carries the «إلى» name, so lists, alerts and the month view read normally.
-- **Zone**: it keeps being computed from a real location. For أوفر داي it is taken from «إلى» (or the first pickup that has coordinates) **only when that place is within 60 km of Hurghada** — a Cairo or Luxor overday has no zone, exactly as before. For every other trip type the zone still comes from the hotel, unchanged.
+- **Zone**: it keeps being computed from a real location. For the normal types the hotel stays the anchor; «إلى» is only the fallback when no hotel is picked. For أوفر داي (where the hotel card is hidden) the zone comes from «إلى» (or the first pickup with coordinates), and **only when that place is within 60 km of Hurghada** — a Cairo or Luxor overday has no zone, exactly as before.
+- The trip type row has five types now: **بحر · مطار · جولة · أوفر داي · تجميعة**, in a 3 + 2 layout. تجميعة behaves like the rest: same route block, same zone from the hotels, same alerts.
 
 ## Month view
 

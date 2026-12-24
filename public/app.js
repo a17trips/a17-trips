@@ -518,7 +518,7 @@ function buildXlsx(trips){
 
   /* ---------- list ---------- */
   function typeTag(t) {
-    var cls = t === 'بحر' ? 'sea' : (t === 'مطار' ? 'air' : (t === 'أوفر داي' ? 'over' : 'tour'));
+    var cls = t === 'بحر' ? 'sea' : (t === 'مطار' ? 'air' : (t === 'أوفر داي' ? 'over' : (t === 'تجميعة' ? 'group' : 'tour')));
     return '<span class="tag ' + cls + '">' + esc(t) + '</span>';
   }
   function renderList() {
@@ -713,15 +713,15 @@ function buildXlsx(trips){
   /* ---------- form ---------- */
   function applyTypeMode() {
     var isOver = state.type === 'أوفر داي';
-    var rc = $('#routeCard'); if (rc) rc.hidden = !isOver;
+    var rc = $('#routeCard'); if (rc) rc.hidden = false;      /* من / وإلى on every trip */
     var hotelCard = $('#fHotel') ? $('#fHotel').closest('.card') : null;
-    if (hotelCard) hotelCard.hidden = isOver;
+    if (hotelCard) hotelCard.hidden = isOver;                 /* أوفر داي takes its place from «إلى» */
     $('#results').innerHTML = '';
     var mn = $('#mapNote'); if (mn) mn.style.display = isOver ? 'none' : 'block';
     var picked = $('#picked'); if (picked) picked.classList.toggle('show', !isOver && !!(state.hotel && state.hotel.lat != null));
     var zc = $('#zoneCard');
     if (zc) zc.style.display = (!isOver || (state.hotel && state.hotel.lat != null)) ? 'block' : 'none';
-    if (isOver) applyOverdayLocation();
+    if (isOver) applyRouteLocation();
     renderLegs();
   }
 
@@ -733,7 +733,7 @@ function buildXlsx(trips){
       return '<span class="from-chip">' + esc(p.name) + '<button type="button" data-i="' + i + '" aria-label="حذف">✕</button></span>';
     }).join('');
     $$('#fromList .from-chip button').forEach(function (b) {
-      b.onclick = function () { state.fromPlaces.splice(Number(b.dataset.i), 1); renderFromList(); applyOverdayLocation(); };
+      b.onclick = function () { state.fromPlaces.splice(Number(b.dataset.i), 1); renderFromList(); applyRouteLocation(); };
     });
   }
   function resRowHtml(r, i) {
@@ -741,8 +741,9 @@ function buildXlsx(trips){
       + '<span class="res-t"><b>' + esc(r.name) + '</b><span>' + esc(r.addr) + '</span></span></button>';
   }
   /* the zone keeps working off these locations: the destination first, then the pickups */
-  function applyOverdayLocation() {
-    if (state.type !== 'أوفر داي') return;
+  function applyRouteLocation() {
+    var isOver = state.type === 'أوفر داي';
+    if (!isOver && state.hotel && state.hotel.lat != null) return;   /* the hotel is the anchor */
     var src = null;
     if (state.toPlace && state.toPlace.lat != null) src = { name: state.toPlace.name, addr: '', lat: state.toPlace.lat, lon: state.toPlace.lon };
     if (!src) {
@@ -766,7 +767,7 @@ function buildXlsx(trips){
     }
     renderZone();
     var zc = $('#zoneCard');
-    if (zc) zc.style.display = (src && src.d <= 60) ? 'block' : 'none';
+    if (zc) zc.style.display = ((src && src.d <= 60) || (!isOver && state.hotel && state.hotel.lat != null)) ? 'block' : 'none';
   }
   var fromTimer = null, fromSeq = 0, toTimer = null, toSeq = 0;
   function onFromInput() {
@@ -788,7 +789,7 @@ function buildXlsx(trips){
               state.fromPlaces.push({ name: r.name, lat: r.lat, lon: r.lon });
             }
             $('#fFromSearch').value = ''; res.innerHTML = '';
-            renderFromList(); applyOverdayLocation();
+            renderFromList(); applyRouteLocation();
           };
         });
       });
@@ -800,7 +801,7 @@ function buildXlsx(trips){
     var res = $('#toResults');
     /* what she types is the value, even when the lookup finds nothing */
     state.toPlace = { name: q, lat: state.toPlace && state.toPlace.name === q ? state.toPlace.lat : null, lon: state.toPlace && state.toPlace.name === q ? state.toPlace.lon : null };
-    applyOverdayLocation();
+    applyRouteLocation();
     if (q.length < 2) { res.innerHTML = ''; return; }
     toTimer = setTimeout(function () {
       var seq = ++toSeq;
@@ -815,7 +816,7 @@ function buildXlsx(trips){
             state.toPlace = { name: r.name, lat: r.lat, lon: r.lon };
             $('#fTo').value = r.name;
             res.innerHTML = '';
-            applyOverdayLocation();
+            applyRouteLocation();
           };
         });
       });
@@ -1077,9 +1078,9 @@ function buildXlsx(trips){
       collectBy: $('#fCollectBy') ? $('#fCollectBy').value.trim() : '',
       driverName: String(state.driverName == null ? $('#fDriverName').value : state.driverName).trim(),
       driver: String(state.driverPhone == null ? $('#fDriver').value : state.driverPhone).trim(),
-      pickup: state.type === 'أوفر داي' ? state.fromPlaces.map(function (p) { return p.name; }).join(' + ') : '',
-      fromPlaces: state.type === 'أوفر داي' ? state.fromPlaces.map(function (p) { return { name: p.name, lat: p.lat, lon: p.lon }; }) : [],
-      toPlace: state.type === 'أوفر داي' ? (state.toPlace ? { name: state.toPlace.name || '', lat: state.toPlace.lat, lon: state.toPlace.lon } : null) : null,
+      pickup: state.fromPlaces.map(function (p) { return p.name; }).join(' + '),
+      fromPlaces: state.fromPlaces.map(function (p) { return { name: p.name, lat: p.lat, lon: p.lon }; }),
+      toPlace: state.toPlace ? { name: state.toPlace.name || '', lat: state.toPlace.lat, lon: state.toPlace.lon } : null,
       price: $('#fPrice').value === '' ? null : Number($('#fPrice').value)
     };
     var missing = [];
@@ -1109,11 +1110,9 @@ function buildXlsx(trips){
     if (t.returnTime) row('وقت العودة', esc(t.returnTime));
     row('نوع الرحلة', esc(t.type || '—'));
     if (t.type !== 'أوفر داي') row('المنطقة', esc(ZONE_LABEL[t.zone] || t.zone || '—'));
-    if (t.type === 'أوفر داي') {
-      var fromNames = (t.fromPlaces || []).map(function (p) { return p.name; }).filter(Boolean);
-      row('من', esc(fromNames.length ? fromNames.join(' + ') : (t.pickup || '—')));
-      row('إلى', esc((t.toPlace && t.toPlace.name) || '—'));
-    }
+    var fromNames = (t.fromPlaces || []).map(function (p) { return p.name; }).filter(Boolean);
+    if (fromNames.length || t.pickup) row('من', esc(fromNames.length ? fromNames.join(' + ') : t.pickup));
+    if (t.toPlace && t.toPlace.name) row('إلى', esc(t.toPlace.name));
     row('نوع العربية', esc(t.vehicle || '—'));
     row('عدد الفردات', Number(t.legs) === 2 ? 'فردتان' : 'فردة');
     row('اسم السواق', esc(t.driverName || '—'));
@@ -1585,7 +1584,7 @@ function buildXlsx(trips){
       var b = e.target.closest('.seg-btn'); if (!b) return;
       if (b.classList.contains('locked')) return;
       state.type = b.dataset.type;
-      if (state.type !== 'أوفر داي' && !$('#fHotel').value.trim()) state.hotel = null;
+      if (state.type !== 'أوفر داي' && !$('#fHotel').value.trim()) { state.hotel = null; state.sug = null; state.zone = null; }
       renderType();
     });
     $$('[data-close]').forEach(function (el) {

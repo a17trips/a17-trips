@@ -784,6 +784,7 @@ input,select{outline:none}
 .tag.air{color:var(--air);background:#f3edfe;border-color:#e8ddfd}
 .tag.tour{color:var(--tour);background:#fdf3e3;border-color:#fae6c8}
 .tag.over{color:#be123c;background:#fff1f2;border-color:#fecdd3}
+.tag.group{color:#15803d;background:#ecfdf3;border-color:#bbf7d0}
 .tag.cancel{color:#fff;background:#dc2626;border-color:#dc2626;font-weight:800;display:inline-flex;align-items:center;gap:4px}
 .trip.cancelled{background:#fff5f5;border-inline-start:4px solid #dc2626}
 .trip.cancelled .t-time{background:#fde8e8;border-color:#fbc9c9}
@@ -845,12 +846,14 @@ input,select{outline:none}
 .inp.locked,.seg-btn.locked,.chip.locked{opacity:.55;background:#f1f5f6!important;color:var(--ink2)!important;border-color:var(--line)!important;pointer-events:none}
 .lock-note{background:#f4f7f8;border:1px solid var(--line2);border-radius:12px;padding:9px 11px;font-size:11.5px;color:var(--ink2);margin-bottom:12px;display:flex;gap:7px;align-items:flex-start}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:7px}
+#segType{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}
 .seg.two{grid-template-columns:1fr 1fr;grid-auto-flow:row}
 .seg-btn{background:#f7fafb;border:1.5px solid var(--line);border-radius:13px;padding:10px 6px;font-size:12.5px;font-weight:700;color:var(--ink2);display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .14s}
 .seg-btn.on{background:var(--brand-soft);border-color:var(--brand-2);color:var(--brand);box-shadow:0 2px 8px rgba(15,118,110,.12)}
 .seg-btn.on.t-sea{background:#eaf5fd;border-color:#7dd3fc;color:var(--sea)}
 .seg-btn.on.t-air{background:#f3edfe;border-color:#c4b5fd;color:var(--air)}
 .seg-btn.on.t-tour{background:#fdf3e3;border-color:#fcd34d;color:var(--tour)}
+.seg-btn.on.t-group{background:#ecfdf3;border-color:#86efac;color:#15803d}
 .chips{display:flex;gap:7px;flex-wrap:wrap}
 .chip{border:1.5px solid var(--line);background:#f7fafb;border-radius:11px;padding:8px 12px;font-size:12.5px;font-weight:700;color:var(--ink2)}
 .chip.on{background:var(--brand-soft);border-color:var(--brand-2);color:var(--brand)}
@@ -1172,25 +1175,10 @@ input,select{outline:none}
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg>
             أوفر داي
           </button>
-        </div>
-      </div>
-
-      <div class="card" id="routeCard" hidden>
-        <p class="card-t">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.6 6H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6.4"/></svg>
-          من / وإلى
-        </p>
-        <div class="fld">
-          <label>من — فنادق التجميع</label>
-          <div class="chips" id="fromList" style="margin-bottom:8px"></div>
-          <input class="inp" id="fFromSearch" placeholder="دوّري على فندق التجميع وزوديه" autocomplete="off" spellcheck="false">
-          <div class="results" id="fromResults"></div>
-        </div>
-        <div class="fld" style="margin:0">
-          <label for="fTo">إلى</label>
-          <input class="inp" id="fTo" placeholder="مثال: القاهره / الاقصر / مطار الغردقة" autocomplete="off" spellcheck="false">
-          <div class="results" id="toResults"></div>
-          <p class="hint" id="toHint" style="margin:6px 0 0" hidden></p>
+          <button class="seg-btn t-group" data-type="تجميعة">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1"/><circle cx="9" cy="7" r="3"/><path d="M22 19v-1a4 4 0 0 0-3-3.9"/><path d="M16 4.1a3 3 0 0 1 0 5.8"/></svg>
+            تجميعة
+          </button>
         </div>
       </div>
 
@@ -1236,6 +1224,25 @@ input,select{outline:none}
           <div class="chips" id="zoneChips"></div>
         </div>
         <p class="err" id="errZone">أكّدي المنطقة الأول (اقتراح أو اختيار منك) قبل الحفظ.</p>
+      </div>
+
+      <div class="card" id="routeCard" hidden>
+        <p class="card-t">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.6 6H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6.4"/></svg>
+          من / وإلى
+        </p>
+        <div class="fld">
+          <label>من — فنادق التجميع</label>
+          <div class="chips" id="fromList" style="margin-bottom:8px"></div>
+          <input class="inp" id="fFromSearch" placeholder="دوّري على فندق التجميع وزوديه" autocomplete="off" spellcheck="false">
+          <div class="results" id="fromResults"></div>
+        </div>
+        <div class="fld" style="margin:0">
+          <label for="fTo">إلى</label>
+          <input class="inp" id="fTo" placeholder="مثال: القاهره / الاقصر / مطار الغردقة" autocomplete="off" spellcheck="false">
+          <div class="results" id="toResults"></div>
+          <p class="hint" id="toHint" style="margin:6px 0 0" hidden></p>
+        </div>
       </div>
 
       <div class="card">
