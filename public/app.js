@@ -686,35 +686,84 @@ function buildXlsx(trips){
   }
   /* ---------- contact picker (driver phone) ---------- */
   /* Android Chrome only, and only over https/localhost. Everywhere else the
-     field stays a normal typed input: the button stays hidden and nothing runs. */
+     field stays a normal typed input: the button stays hidden and nothing runs.
+     The API returns arrays ({ tel: [...], name: [...] }) and tel can hold more
+     than one number, so everything here is read defensively. */
   function contactsSupported() {
     return !!(navigator.contacts && typeof navigator.contacts.select === 'function');
   }
-  var pickBusy = false, pickAutoDone = false;
+  var pickBusy = false, pickAutoDone = false, pickWatchdog = null;
+
+  function firstVal(v) {
+    if (v == null) return '';
+    if (Object.prototype.toString.call(v) === '[object Array]') {
+      for (var i = 0; i < v.length; i++) {
+        var s = firstVal(v[i]);
+        if (s) return s;
+      }
+      return '';
+    }
+    if (typeof v === 'object') return firstVal(v.value || v.tel || v.number || v.text || '');
+    return String(v).replace(/^\s+|\s+$/g, '');
+  }
+
   function normPhone(v) {
     var s = String(v || '').replace(/[^\d+]/g, '');
     if (/^\+20\d{10}$/.test(s)) s = '0' + s.slice(3);   /* +20 100 123 4567 -> 01001234567 */
     return s;
   }
+
+  function setFieldValue(sel, val) {
+    var el = $(sel);
+    if (!el || el.disabled) return false;
+    el.value = val;
+    try {
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    } catch (e) {}
+    /* some Android builds drop a programmatic value while the picker sheet is
+       still closing, so the value is written again right after */
+    setTimeout(function () { if (el.value !== val) el.value = val; }, 60);
+    return true;
+  }
+
+  function endPick() {
+    pickBusy = false;
+    if (pickWatchdog) { clearTimeout(pickWatchdog); pickWatchdog = null; }
+  }
+
   function pickDriverContact() {
     if (!contactsSupported() || pickBusy) return;
     pickBusy = true;
+    /* if the picker never settles (seen on some Android builds), the button must
+       not stay dead: after 90s the next tap is allowed again */
+    pickWatchdog = setTimeout(endPick, 90000);
+
     navigator.contacts.select(['tel', 'name'], { multiple: false }).then(function (list) {
-      pickBusy = false;
-      if (!list || !list.length) return;                 /* she closed it: nothing changes */
+      endPick();
+      if (!list || !list.length) return;               /* she closed it: nothing changes */
       var c = list[0] || {};
-      var tel = (c.tel && c.tel[0]) || '';
-      var nm = (c.name && c.name[0]) || '';
-      if (tel) {
-        var f = $('#fDriver');
-        f.value = normPhone(tel);
-        f.dispatchEvent(new Event('input', { bubbles: true }));
+      var tel = firstVal(c.tel);
+      var nm = firstVal(c.name);
+      if (!tel && !nm) {
+        /* nothing usable came back: say so instead of doing nothing silently */
+        try { localStorage.setItem('a17_last_pick', JSON.stringify(c).slice(0, 500)); } catch (e) {}
+        toast('جهة الاتصال دي مفيهاش رقم متسجل');
+        return;
       }
+      var wrotePhone = tel ? setFieldValue('#fDriver', normPhone(tel)) : false;
       if (nm) {
-        var n = $('#fDriverName');
-        if (n && !n.value.trim()) { n.value = nm; n.dispatchEvent(new Event('input', { bubbles: true })); }
+        var nameEl = $('#fDriverName');
+        if (nameEl && !nameEl.value.trim()) setFieldValue('#fDriverName', nm);
       }
-    }).catch(function () { pickBusy = false; });          /* refused or unsupported: stay a plain input */
+      if (tel && !wrotePhone) toast('خانة الرقم مقفولة، اكتبي الرقم بإيدك');
+    }).catch(function (err) {
+      endPick();
+      /* refused / cancelled / unsupported: the field stays a normal input */
+      if (err && err.name && err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
+        try { localStorage.setItem('a17_pick_error', (err.name || '') + ': ' + (err.message || '')); } catch (e) {}
+      }
+    });
   }
 
   function openForm(trip, opts) {

@@ -92,6 +92,9 @@ Next to «رقم السواق» there is a small contacts button, and the first 
 - Uses the browser's Contact Picker API (`navigator.contacts.select`), so it exists **only on Android Chrome** (and only over HTTPS or on localhost). On iPhone and on desktop the button stays hidden and the field is a plain typed input — no error, nothing dead.
 - Contacts permission is asked only on that tap, never when the page loads.
 - If she closes the picker or refuses, nothing happens and she types the number as before.
+- The API hands back arrays (`{ tel: ['+20…'], name: ['…'] }`) and `tel` can hold several numbers, so the app takes the first real value of each; a bare string is accepted too.
+- If the contact she picked carries no phone number, the app says so («جهة الاتصال دي مفيهاش رقم متسجل») instead of doing nothing, and keeps the raw payload in `localStorage.a17_last_pick` for diagnosis.
+- A picker that never settles cannot leave the button dead: a 90-second watchdog releases it.
 - Egyptian numbers saved in international form are converted to the local form on the way in (`+20 100 123 4567` → `01001234567`); anything else is kept as-is with spaces and dashes removed.
 
 ## Installing it on the phone (PWA)
