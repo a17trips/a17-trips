@@ -899,6 +899,14 @@ input,select{outline:none}
 
 /* detail sheet */
 .dl{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line2);font-size:13px}
+.card-sub{font-size:11.5px;font-weight:800;color:var(--ink3);margin:2px 0 2px}
+.t24{text-align:end;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.legs-auto{border:1.5px solid var(--line);background:#f7fafb;border-radius:11px;padding:11px 13px;font-size:13px;font-weight:800;color:var(--ink2)}
+.from-chip{display:inline-flex;align-items:center;gap:6px;background:var(--brand-soft);border:1.5px solid #cfe9e4;color:var(--brand);border-radius:11px;padding:7px 9px;font-size:12px;font-weight:700}
+.from-chip button{border:0;background:transparent;color:inherit;font-size:14px;line-height:1;padding:0 2px;cursor:pointer}
+.coll-who{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line2)}
+.coll-who b{font-size:13px;font-weight:800;color:var(--ink)}
+.coll-who span{font-size:11px;font-weight:700;color:var(--ink3)}
 .dl:last-child{border-bottom:0}
 .dl span{color:var(--ink2)}
 .dl b{font-weight:800;text-align:end}
@@ -1040,6 +1048,8 @@ input,select{outline:none}
 
   <div id="accLedger"></div>
 
+  <div id="accCollect"></div>
+
   <div class="card" style="margin-top:12px">
     <p class="card-t">بنودك انتي (لسه)</p>
     <p class="hint" style="margin:0">الصفحة دي بتتغذى من الرحلات لوحدها: أول ما تحددي سعر رحلة، بيظهر هنا على طول. التحصيل والمصاريف والخزنة نضيفهم بعدين زي ما تحبي — قوليلي وأنا أظبطهم.</p>
@@ -1133,9 +1143,13 @@ input,select{outline:none}
             <input class="inp" type="date" id="fDate">
           </div>
           <div class="fld" style="margin:0">
-            <label for="fTime">الوقت</label>
-            <input class="inp" type="time" id="fTime">
+            <label for="fTime">وقت الذهاب</label>
+            <input class="inp t24" type="text" inputmode="numeric" id="fTime" placeholder="07:30" maxlength="5" autocomplete="off">
           </div>
+        </div>
+        <div class="fld" style="margin:10px 0 0">
+          <label for="fReturnTime">وقت العودة (اختياري)</label>
+          <input class="inp t24" type="text" inputmode="numeric" id="fReturnTime" placeholder="15:45" maxlength="5" autocomplete="off">
         </div>
       </div>
 
@@ -1161,6 +1175,25 @@ input,select{outline:none}
         </div>
       </div>
 
+      <div class="card" id="routeCard" hidden>
+        <p class="card-t">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.6 6H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6.4"/></svg>
+          من / وإلى
+        </p>
+        <div class="fld">
+          <label>من — فنادق التجميع</label>
+          <div class="chips" id="fromList" style="margin-bottom:8px"></div>
+          <input class="inp" id="fFromSearch" placeholder="دوّري على فندق التجميع وزوديه" autocomplete="off" spellcheck="false">
+          <div class="results" id="fromResults"></div>
+        </div>
+        <div class="fld" style="margin:0">
+          <label for="fTo">إلى</label>
+          <input class="inp" id="fTo" placeholder="مثال: القاهره / الاقصر / مطار الغردقة" autocomplete="off" spellcheck="false">
+          <div class="results" id="toResults"></div>
+          <p class="hint" id="toHint" style="margin:6px 0 0" hidden></p>
+        </div>
+      </div>
+
       <div class="card">
         <p class="card-t">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
@@ -1171,11 +1204,6 @@ input,select{outline:none}
           <input class="inp" id="fHotel" placeholder="مثال: Titanic Palace" autocomplete="off" spellcheck="false">
           <p class="hint" id="hotelHint">اكتبي حرفين على الأقل، والأبليكيشن يدوّر على الفندق ويجيب مكانه ومسافته من الغردقة.</p>
           <div class="results" id="results"></div>
-        </div>
-
-        <div class="fld" id="pickupWrap" hidden>
-          <label for="fPickup">فنادق التجميع (اختياري)</label>
-          <input class="inp" id="fPickup" placeholder="مثال: Titanic + jaz + calimera" autocomplete="off">
         </div>
 
         <div class="picked" id="picked">
@@ -1218,10 +1246,7 @@ input,select{outline:none}
         </div>
         <div class="fld" style="margin:0">
           <label>عدد الفردات</label>
-          <div class="seg two" id="segLegs">
-            <button class="seg-btn" data-legs="1">فردة</button>
-            <button class="seg-btn" data-legs="2">فردتان</button>
-          </div>
+          <div class="legs-auto" id="legsAuto">—</div>
         </div>
       </div>
 
@@ -1242,6 +1267,36 @@ input,select{outline:none}
             </div>
             <input class="inp" id="fDriver" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="off">
             <p id="pickDiag" hidden dir="ltr" style="margin:5px 2px 0;font-size:10px;line-height:1.45;color:#93a2a9;word-break:break-word;text-align:left"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="collectCard">
+        <p class="card-t">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>
+          التحصيل
+        </p>
+        <div class="row">
+          <div class="fld" style="margin:0">
+            <label for="fCollectAmount">المبلغ المحصّل</label>
+            <input class="inp" id="fCollectAmount" type="number" inputmode="decimal" placeholder="0" min="0" step="any">
+          </div>
+          <div class="fld" style="margin:0">
+            <label for="fCollectBy">اللي حصّل</label>
+            <input class="inp" id="fCollectBy" list="collectorList" placeholder="اسم اللي حصّل" autocomplete="off">
+            <datalist id="collectorList">
+              <option value="أحمد 17"></option>
+              <option value="السواق"></option>
+              <option value="الأوبريشن"></option>
+            </datalist>
+          </div>
+        </div>
+        <div class="fld" style="margin:12px 0 0">
+          <label>العملة</label>
+          <div class="chips" id="curChips">
+            <button type="button" class="chip" data-cur="EGP">ج.م</button>
+            <button type="button" class="chip" data-cur="EUR">يورو</button>
+            <button type="button" class="chip" data-cur="USD">دولار</button>
           </div>
         </div>
       </div>

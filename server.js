@@ -80,8 +80,18 @@ function readBody(req) {
     req.on('error', reject);
   });
 }
+const CURRENCIES = { EGP: 'ج.م', EUR: 'يورو', USD: 'دولار' };
+function normCurrency(c) { return CURRENCIES[c] ? c : 'EGP'; }
 function stripMoney(trip, role) {
+  if (role === 'driver') {
+    /* the driver-details role sees neither the price nor the collections */
+    const d = Object.assign({}, trip);
+    d.price = null; d.priceHidden = true;
+    d.collectAmount = null; d.collectCurrency = null; d.collectBy = '';
+    return d;
+  }
   if (MONEY_VISIBLE[role]) return trip;
+  /* ops keeps the collection fields (they enter them) but never the price */
   const t = Object.assign({}, trip);
   delete t.price;
   t.price = null;
@@ -89,6 +99,37 @@ function stripMoney(trip, role) {
   return t;
 }
 function nowISO() { return new Date().toISOString(); }
+/* times are stored and shown as 24-hour "HH:MM" */
+function normTime(v) {
+  const raw = String(v == null ? '' : v).trim();
+  if (!raw) return '';
+  const digits = raw.replace(/[^\d]/g, '');
+  if (!digits) return '';
+  let h, m;
+  if (digits.length <= 2) { h = Number(digits); m = 0; }
+  else if (digits.length === 3) { h = Number(digits.slice(0, 1)); m = Number(digits.slice(1)); }
+  else { h = Number(digits.slice(0, digits.length - 2)); m = Number(digits.slice(-2)); }
+  if (!(h >= 0 && h <= 23) || !(m >= 0 && m <= 59)) return '';
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+}
+/* a trip with a return time is فردتان, one without is فردة; airport transfers stay فردتان */
+function normPlaces(v) {
+  if (!Array.isArray(v)) return [];
+  return v.map((p) => ({
+    name: String((p && p.name) || '').trim(),
+    lat: p && p.lat != null && p.lat !== '' ? Number(p.lat) : null,
+    lon: p && p.lon != null && p.lon !== '' ? Number(p.lon) : null,
+  })).filter((p) => p.name).slice(0, 20);
+}
+function normPlace(v) {
+  if (!v || typeof v !== 'object') return null;
+  const name = String(v.name || '').trim();
+  if (!name) return null;
+  return { name, lat: v.lat != null && v.lat !== '' ? Number(v.lat) : null, lon: v.lon != null && v.lon !== '' ? Number(v.lon) : null };
+}
+function legsFor(type, returnTime) {
+  return (type === 'مطار' || (returnTime && String(returnTime).trim())) ? 2 : 1;
+}
 function uid() { return 't' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'); }
 
 /* ---------------- push (optional) ---------------- */
@@ -110,7 +151,7 @@ function notify(alert) {
   DATA.subs.forEach((sub) => {
     const payload = JSON.stringify({
       title: alert.kind === 'cancel' ? 'رحلة اتلغت' : alert.kind === 'depart' ? 'رحلة طلعت' : 'تنبيه رحلة',
-      body: [alert.hotel, alert.time, alert.vehicle, alert.driverName, alert.driver].filter(Boolean).join(' · '),
+      body: [alert.hotel, alert.returnTime ? (alert.time + ' ← ' + alert.returnTime) : alert.time, alert.vehicle, alert.driverName, alert.driver].filter(Boolean).join(' · '),
       tripId: alert.tripId,
     });
     webpush.sendNotification(sub, payload).catch(() => {
@@ -163,22 +204,28 @@ api['POST /api/trips'] = async (req, res, user) => {
   const t = {
     id: uid(),
     date: b.date || '',
-    time: b.time || '',
+    time: normTime(b.time),
+    returnTime: normTime(b.returnTime),
     type: b.type || '',
     hotel: b.hotel || '',
     addr: b.addr || '',
     lat: b.lat != null ? Number(b.lat) : null,
     lon: b.lon != null ? Number(b.lon) : null,
     distKm: b.distKm != null ? Number(b.distKm) : null,
-    zone: b.type === 'أوفر داي' ? null : (b.zone || null),
+    zone: b.zone || null,
     zoneMode: b.zoneMode || 'auto',
     vehicle: b.vehicle || '',
-    legs: Number(b.legs) || 1,
+    legs: legsFor(b.type, normTime(b.returnTime)),
     driverName: b.driverName || '',
     driver: b.driver || '',
     pickup: b.pickup || '',
+    fromPlaces: normPlaces(b.fromPlaces),
+    toPlace: normPlace(b.toPlace),
     status: 'active',
     price: user.role === 'owner' ? (b.price != null && b.price !== '' ? Number(b.price) : null) : null,
+    collectAmount: b.collectAmount != null && b.collectAmount !== '' ? Number(b.collectAmount) : null,
+    collectCurrency: normCurrency(b.collectCurrency),
+    collectBy: String(b.collectBy || '').trim(),
     createdAt: nowISO(),
     createdBy: user.name,
     updatedAt: nowISO(),
@@ -208,7 +255,7 @@ api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
   }
   const before = Object.assign({}, t);
   const fields = [];
-  const LABELS = { date: 'التاريخ', time: 'الوقت', type: 'نوع الرحلة', hotel: 'الفندق', zone: 'المنطقة', vehicle: 'نوع العربية', legs: 'عدد الفردات', driverName: 'اسم السواق', driver: 'رقم السواق', price: 'السعر', pickup: 'فنادق التجميع' };
+  const LABELS = { date: 'التاريخ', time: 'الوقت', returnTime: 'وقت العودة', type: 'نوع الرحلة', hotel: 'الفندق', zone: 'المنطقة', vehicle: 'نوع العربية', legs: 'عدد الفردات', driverName: 'اسم السواق', driver: 'رقم السواق', price: 'السعر', pickup: 'فنادق التجميع', collectAmount: 'التحصيل', collectCurrency: 'عملة التحصيل', collectBy: 'اللي حصّل' };
 
   if (user.role === 'owner') {
     // owner may change the price only
@@ -218,16 +265,30 @@ api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
     }
   } else {
     // ops may change everything except money
+    if ('fromPlaces' in b) {
+      const v = normPlaces(b.fromPlaces);
+      if (JSON.stringify(v) !== JSON.stringify(t.fromPlaces || [])) { t.fromPlaces = v; fields.push('من'); }
+    }
+    if ('toPlace' in b) {
+      const v = normPlace(b.toPlace);
+      if (JSON.stringify(v) !== JSON.stringify(t.toPlace || null)) { t.toPlace = v; fields.push('إلى'); }
+    }
     Object.keys(LABELS).forEach((k) => {
       if (k === 'price') return;
       if (!(k in b)) return;
       let v = b[k];
-      if (k === 'legs') v = Number(v) || 1;
+      if (k === 'legs') return;                 /* derived from the return time */
+      if (k === 'time' || k === 'returnTime') v = normTime(v);
+      if (k === 'collectAmount') v = (v === '' || v == null) ? null : Number(v);
+      if (k === 'collectCurrency') v = normCurrency(v);
+      if (k === 'collectBy') v = String(v || '').trim();
       if (k === 'lat' || k === 'lon' || k === 'distKm') v = v == null ? null : Number(v);
       if (String(t[k] == null ? '' : t[k]) !== String(v == null ? '' : v)) { t[k] = v; fields.push(LABELS[k]); }
     });
     ['addr', 'lat', 'lon', 'distKm', 'zoneMode'].forEach((k) => { if (k in b) t[k] = b[k]; });
-    if (t.type === 'أوفر داي') { t.zone = null; t.lat = null; t.lon = null; t.distKm = null; }
+    /* أوفر داي keeps the location it resolved from «من / وإلى» (it is what the zone is computed from) */
+    const newLegs = legsFor(t.type, t.returnTime);
+    if (newLegs !== t.legs) { t.legs = newLegs; fields.push('عدد الفردات'); }
   }
   if (fields.length) {
     t.updatedAt = nowISO(); t.updatedBy = user.name;
@@ -286,7 +347,7 @@ function pushAlert(kind, trip, by) {
   const alert = {
     id: 'a' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'),
     at: nowISO(), kind, by,
-    tripId: trip.id, hotel: trip.hotel, date: trip.date, time: trip.time,
+    tripId: trip.id, hotel: trip.hotel, date: trip.date, time: trip.time, returnTime: trip.returnTime || '',
     type: trip.type, zone: trip.zone, vehicle: trip.vehicle, legs: trip.legs,
     driverName: trip.driverName, driver: trip.driver,
   };
@@ -314,8 +375,27 @@ api['GET /api/accounts'] = async (req, res, user, params, query) => {
     d.total += Number(t.price) || 0;
     d.trips.push(t);
   });
+  const collected = active.filter((t) => t.collectAmount != null && Number(t.collectAmount) > 0);
+  const byCurrency = {};
+  const byCollector = {};
+  for (const t of collected) {
+    const cur = normCurrency(t.collectCurrency);
+    const amt = Number(t.collectAmount) || 0;
+    const c = (byCurrency[cur] = byCurrency[cur] || { currency: cur, total: 0, count: 0 });
+    c.total += amt; c.count++;
+    const who = String(t.collectBy || '').trim() || 'غير محدد';
+    const row = (byCollector[who] = byCollector[who] || { name: who, count: 0, byCurrency: {} });
+    row.count++;
+    const rc = (row.byCurrency[cur] = row.byCurrency[cur] || { currency: cur, total: 0, count: 0 });
+    rc.total += amt; rc.count++;
+  }
   json(res, 200, {
     month, total,
+    collections: {
+      count: collected.length,
+      byCurrency: Object.keys(byCurrency).map((k) => byCurrency[k]).sort((a, b) => b.total - a.total),
+      byCollector: Object.keys(byCollector).map((k) => ({ name: byCollector[k].name, count: byCollector[k].count, byCurrency: Object.keys(byCollector[k].byCurrency).map((c) => byCollector[k].byCurrency[c]).sort((a, b) => b.total - a.total) })).sort((a, b) => b.count - a.count),
+    },
     pricedCount: priced.length,
     unpricedCount: unpriced.length,
     cancelledCount: inMonth.filter((t) => t.status === 'cancelled').length,

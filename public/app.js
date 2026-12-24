@@ -144,6 +144,47 @@ function scorePlace(r,q){
   return s;
 }
 
+function nominatimAny(q){
+  var url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&accept-language=ar,en&countrycodes=eg&q='+encodeURIComponent(q);
+  return fetch(url,{headers:{'Accept':'application/json'}}).then(function(r){
+    if(!r.ok) throw new Error('nominatim '+r.status);
+    return r.json();
+  }).then(function(j){
+    return (j||[]).map(function(o){
+      return {name:cleanName(o), addr:o.display_name||'', lat:parseFloat(o.lat), lon:parseFloat(o.lon), src:'OSM', kind:(o.type||o.category||'').toLowerCase()};
+    });
+  });
+}
+function photonAny(q){
+  var url='https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=8';
+  return fetch(url).then(function(r){ if(!r.ok) throw new Error('photon '+r.status); return r.json(); })
+  .then(function(j){
+    return ((j&&j.features)||[]).map(function(f){
+      var p=f.properties||{}, c=f.geometry.coordinates;
+      var addr=[p.street,p.district,p.city,p.state,p.country].filter(Boolean).join('، ');
+      return {name:(p.name||p.street||'—'), addr:addr, lat:c[1], lon:c[0], src:'OSM', kind:(p.osm_value||p.osm_key||'').toLowerCase()};
+    });
+  });
+}
+/* same search as the hotel field, but without the Hurghada distance filter and
+   without the local viewbox: «إلى» can be القاهره / الاقصر / أي مكان في مصر */
+function geocodeAny(q){
+  var key='any:'+q.trim().toLowerCase();
+  var cache=readGeo();
+  if(cache[key]) return Promise.resolve(cache[key]);
+  var first=nominatimAny(q).catch(function(){ return []; });
+  return first.then(function(out){
+    if(out && out.length) return out;
+    return photonAny(q).catch(function(){ return []; });
+  }).then(function(out){
+    out=(out||[]).map(function(r){ r.score=scorePlace(r,key); return r; })
+      .filter(function(r){ return !isNaN(r.lat) && !isNaN(r.lon); })
+      .sort(function(a,b){ return b.score-a.score; }).slice(0,6);
+    if(out.length){ cache[key]=out; writeGeo(cache); }
+    return out;
+  });
+}
+
 function geocode(q){
   var key=q.trim().toLowerCase();
   var cache=readGeo();
@@ -388,7 +429,7 @@ function buildXlsx(trips){
 
 
   /* ---------- state ---------- */
-  var state = { driverPhone: '', driverName: '', month: new Date().toISOString().slice(0, 7), rangeStart: new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), older: 0, trips: [], alerts: [], me: null, moneyVisible: false, hotel: null, sug: null, zone: null, zoneTouched: false, type: null, legs: null, vehicle: null, editId: null, priceOnly: false };
+  var state = { fromPlaces: [], toPlace: null, collectCurrency: 'EGP', driverPhone: '', driverName: '', month: new Date().toISOString().slice(0, 7), rangeStart: new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), older: 0, trips: [], alerts: [], me: null, moneyVisible: false, hotel: null, sug: null, zone: null, zoneTouched: false, type: null, legs: null, vehicle: null, editId: null, priceOnly: false };
   var map = null, pin = null, line = null, hurgPin = null;
   var GEO_KEY = 'a17_geo_cache', PIN_KEY = 'a17_pin', SEEN_KEY = 'a17_alerts_seen';
 
@@ -672,17 +713,113 @@ function buildXlsx(trips){
   /* ---------- form ---------- */
   function applyTypeMode() {
     var isOver = state.type === 'أوفر داي';
-    var lbl = document.querySelector('label[for="fHotel"]');
-    if (lbl) lbl.textContent = isOver ? 'المكان' : 'اسم الفندق';
-    var hint = $('#hotelHint'); if (hint) hint.style.display = isOver ? 'none' : 'block';
-    var fi = $('#fHotel');
-    if (fi) { fi.placeholder = isOver ? 'مثال: القاهره / الاقصر' : 'مثال: Titanic Palace'; if (isOver) fi.setAttribute('list', 'placeList'); else fi.removeAttribute('list'); }
+    var rc = $('#routeCard'); if (rc) rc.hidden = !isOver;
+    var hotelCard = $('#fHotel') ? $('#fHotel').closest('.card') : null;
+    if (hotelCard) hotelCard.hidden = isOver;
     $('#results').innerHTML = '';
-    var zc = $('#zoneCard'); if (zc) zc.style.display = isOver ? 'none' : 'block';
     var mn = $('#mapNote'); if (mn) mn.style.display = isOver ? 'none' : 'block';
-    var pw = $('#pickupWrap'); if (pw) pw.hidden = !isOver;
     var picked = $('#picked'); if (picked) picked.classList.toggle('show', !isOver && !!(state.hotel && state.hotel.lat != null));
-    if (isOver) { state.sug = null; state.zone = null; }
+    var zc = $('#zoneCard');
+    if (zc) zc.style.display = (!isOver || (state.hotel && state.hotel.lat != null)) ? 'block' : 'none';
+    if (isOver) applyOverdayLocation();
+    renderLegs();
+  }
+
+  /* «من / وإلى»: pickups and destination, each carrying its own location */
+  function renderFromList() {
+    var w = $('#fromList');
+    if (!w) return;
+    w.innerHTML = state.fromPlaces.map(function (p, i) {
+      return '<span class="from-chip">' + esc(p.name) + '<button type="button" data-i="' + i + '" aria-label="حذف">✕</button></span>';
+    }).join('');
+    $$('#fromList .from-chip button').forEach(function (b) {
+      b.onclick = function () { state.fromPlaces.splice(Number(b.dataset.i), 1); renderFromList(); applyOverdayLocation(); };
+    });
+  }
+  function resRowHtml(r, i) {
+    return '<button type="button" class="res" data-i="' + i + '"><span class="res-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>'
+      + '<span class="res-t"><b>' + esc(r.name) + '</b><span>' + esc(r.addr) + '</span></span></button>';
+  }
+  /* the zone keeps working off these locations: the destination first, then the pickups */
+  function applyOverdayLocation() {
+    if (state.type !== 'أوفر داي') return;
+    var src = null;
+    if (state.toPlace && state.toPlace.lat != null) src = { name: state.toPlace.name, addr: '', lat: state.toPlace.lat, lon: state.toPlace.lon };
+    if (!src) {
+      var fp = state.fromPlaces.filter(function (p) { return p.lat != null; })[0];
+      if (fp) src = { name: fp.name, addr: '', lat: fp.lat, lon: fp.lon };
+    }
+    if (src) {
+      src.d = km(HURGHADA, [src.lat, src.lon]);
+      state.hotel = src;
+      /* the zone only means something inside the local area; القاهره / الاقصر are outside it */
+      if (src.d <= 60) {
+        state.sug = suggestZone(src.lat, src.lon);
+        if (!state.zoneTouched) state.zone = state.sug ? state.sug.zone : null;
+      } else {
+        state.sug = null;
+        state.zone = null;
+        state.zoneTouched = false;
+      }
+    } else {
+      state.hotel = null; state.sug = null; state.zone = null;
+    }
+    renderZone();
+    var zc = $('#zoneCard');
+    if (zc) zc.style.display = (src && src.d <= 60) ? 'block' : 'none';
+  }
+  var fromTimer = null, fromSeq = 0, toTimer = null, toSeq = 0;
+  function onFromInput() {
+    var q = $('#fFromSearch').value.trim();
+    clearTimeout(fromTimer);
+    var res = $('#fromResults');
+    if (q.length < 2) { res.innerHTML = ''; return; }
+    res.innerHTML = '<div class="hint" style="padding:8px">بدوّر على "' + esc(q) + '"…</div>';
+    fromTimer = setTimeout(function () {
+      var seq = ++fromSeq;
+      geocode(q).then(function (list) {
+        if (seq !== fromSeq) return;
+        if (!list.length) { res.innerHTML = '<div class="hint" style="padding:8px">مفيش نتيجة للاسم ده. جرّبي اسم تاني.</div>'; return; }
+        res.innerHTML = list.map(resRowHtml).join('');
+        $$('#fromResults .res').forEach(function (b) {
+          b.onclick = function () {
+            var r = list[Number(b.dataset.i)];
+            if (!state.fromPlaces.some(function (p) { return p.name === r.name; })) {
+              state.fromPlaces.push({ name: r.name, lat: r.lat, lon: r.lon });
+            }
+            $('#fFromSearch').value = ''; res.innerHTML = '';
+            renderFromList(); applyOverdayLocation();
+          };
+        });
+      });
+    }, 550);
+  }
+  function onToInput() {
+    var q = $('#fTo').value.trim();
+    clearTimeout(toTimer);
+    var res = $('#toResults');
+    /* what she types is the value, even when the lookup finds nothing */
+    state.toPlace = { name: q, lat: state.toPlace && state.toPlace.name === q ? state.toPlace.lat : null, lon: state.toPlace && state.toPlace.name === q ? state.toPlace.lon : null };
+    applyOverdayLocation();
+    if (q.length < 2) { res.innerHTML = ''; return; }
+    toTimer = setTimeout(function () {
+      var seq = ++toSeq;
+      geocodeAny(q).then(function (list) {
+        if (seq !== toSeq) return;
+        if (!list.length) { res.innerHTML = ''; $('#toHint').hidden = false; $('#toHint').textContent = 'مفيش مكان بالاسم ده على الخريطة — الاسم اللي كتبتيه هيتحفظ زي ما هو.'; return; }
+        $('#toHint').hidden = true;
+        res.innerHTML = list.map(resRowHtml).join('');
+        $$('#toResults .res').forEach(function (b) {
+          b.onclick = function () {
+            var r = list[Number(b.dataset.i)];
+            state.toPlace = { name: r.name, lat: r.lat, lon: r.lon };
+            $('#fTo').value = r.name;
+            res.innerHTML = '';
+            applyOverdayLocation();
+          };
+        });
+      });
+    }, 550);
   }
   /* ---------- contact picker (driver phone) ---------- */
   /* Android Chrome only, and only over https/localhost. Everywhere else the
@@ -711,6 +848,37 @@ function buildXlsx(trips){
     var s = String(v || '').replace(/[^\d+]/g, '');
     if (/^\+20\d{10}$/.test(s)) s = '0' + s.slice(3);   /* +20 100 123 4567 -> 01001234567 */
     return s;
+  }
+
+  /* times are typed and shown as 24-hour HH:MM */
+  function normTime(v) {
+    var raw = String(v == null ? '' : v).replace(/[^\d]/g, '');
+    if (!raw) return '';
+    var h, m;
+    if (raw.length <= 2) { h = Number(raw); m = 0; }
+    else if (raw.length === 3) { h = Number(raw.slice(0, 1)); m = Number(raw.slice(1)); }
+    else { h = Number(raw.slice(0, raw.length - 2)); m = Number(raw.slice(-2)); }
+    if (!(h >= 0 && h <= 23) || !(m >= 0 && m <= 59)) return '';
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+  function bindTimeField(sel) {
+    var el = $(sel);
+    if (!el) return;
+    el.addEventListener('blur', function () {
+      var v = normTime(el.value);
+      if (el.value.trim() && !v) { toast('الوقت بالشكل 24 ساعة، مثال 07:30'); el.value = ''; return; }
+      el.value = v;
+      if (sel === '#fReturnTime') renderLegs();
+    });
+    el.addEventListener('input', function () { if (sel === '#fReturnTime') renderLegs(); });
+  }
+
+  var CUR_LABEL = { EGP: 'ج.م', EUR: 'يورو', USD: 'دولار' };
+  function curLabel(c) { return CUR_LABEL[c] || CUR_LABEL.EGP; }
+  function renderCurChips() {
+    $$('#curChips .chip').forEach(function (b) {
+      b.classList.toggle('active', (b.dataset.cur || 'EGP') === state.collectCurrency);
+    });
   }
 
   function applyDriverFields() {
@@ -801,11 +969,22 @@ function buildXlsx(trips){
     $('#fDate').value = trip ? trip.date : todayISO();
     $('#fTime').value = trip ? trip.time : '';
     $('#fHotel').value = trip ? trip.hotel : '';
+    state.collectCurrency = (trip && trip.collectCurrency) || 'EGP';
+    $('#fCollectAmount').value = trip && trip.collectAmount != null ? trip.collectAmount : '';
+    $('#fCollectBy').value = trip ? (trip.collectBy || '') : '';
+    renderCurChips();
     state.driverPhone = trip ? (trip.driver || '') : '';
     state.driverName = trip ? (trip.driverName || '') : '';
     applyDriverFields();
     setPickDiag('');
-    $('#fPickup').value = trip ? (trip.pickup || '') : '';
+    $('#fReturnTime').value = trip ? (trip.returnTime || '') : '';
+    state.fromPlaces = (trip && trip.fromPlaces ? trip.fromPlaces : []).slice();
+    state.toPlace = trip && trip.toPlace ? Object.assign({}, trip.toPlace) : (trip && trip.pickup ? { name: trip.pickup, lat: null, lon: null } : null);
+    $('#fFromSearch').value = '';
+    $('#fromResults').innerHTML = '';
+    $('#toResults').innerHTML = '';
+    $('#fTo').value = state.toPlace ? (state.toPlace.name || '') : '';
+    renderFromList();
     $('#fPrice').value = trip && trip.price != null ? trip.price : '';
     $('#results').innerHTML = '';
     pickAutoDone = false;
@@ -829,6 +1008,8 @@ function buildXlsx(trips){
         note.textContent = '';
       }
     }
+    var collectCard = $('#collectCard');
+    if (collectCard) collectCard.hidden = !(state.me && state.me.role === 'ops');
     var priceFld = $('#fPrice') ? $('#fPrice').closest('.fld') : null;
     var priceCard = priceFld ? priceFld.closest('.card') : null;
     if (priceCard) priceCard.hidden = !state.moneyVisible;
@@ -838,13 +1019,21 @@ function buildXlsx(trips){
     openSheet('#sheetForm');
   }
   function lockFields(on) {
-    ['#fDate', '#fTime', '#fHotel', '#fDriver', '#fDriverName', '#fPickup'].forEach(function (sel) {
+    ['#fDate', '#fTime', '#fReturnTime', '#fHotel', '#fDriver', '#fDriverName', '#fFromSearch', '#fTo'].forEach(function (sel) {
       var el = $(sel); if (!el) return; el.disabled = on; el.classList.toggle('locked', on);
     });
     $$('#segType .seg-btn, #segLegs .seg-btn, #vehicleChips .chip, #zoneChips .chip').forEach(function (b) { b.classList.toggle('locked', on); });
   }
   function renderType() { $$('#segType .seg-btn').forEach(function (b) { b.classList.toggle('on', b.dataset.type === state.type); }); applyTypeMode(); }
-  function renderLegs() { $$('#segLegs .seg-btn').forEach(function (b) { b.classList.toggle('on', Number(b.dataset.legs) === Number(state.legs)); }); }
+  function computeLegs() {
+    var rt = $('#fReturnTime') ? normTime($('#fReturnTime').value) : '';
+    return (state.type === 'مطار' || rt) ? 2 : 1;
+  }
+  function renderLegs() {
+    state.legs = computeLegs();
+    var el = $('#legsAuto');
+    if (el) el.textContent = Number(state.legs) === 2 ? 'فردتان' : 'فردة';
+  }
   function renderVehicleChips() {
     $('#vehicleChips').innerHTML = VEHICLES.map(function (v) {
       return '<button type="button" class="chip' + (state.vehicle === v ? ' on' : '') + '" data-veh="' + esc(v) + '">' + esc(v) + '</button>';
@@ -874,25 +1063,30 @@ function buildXlsx(trips){
       return;
     }
     var body = {
-      date: $('#fDate').value, time: $('#fTime').value, type: state.type,
-      hotel: $('#fHotel').value.trim(),
+      date: $('#fDate').value, time: normTime($('#fTime').value), returnTime: normTime($('#fReturnTime').value), type: state.type,
+      hotel: state.type === 'أوفر داي' ? ((state.toPlace && state.toPlace.name) ? state.toPlace.name : '') : $('#fHotel').value.trim(),
       addr: state.hotel ? state.hotel.addr : '',
       lat: state.hotel && state.hotel.lat != null ? state.hotel.lat : null,
       lon: state.hotel && state.hotel.lon != null ? state.hotel.lon : null,
       distKm: state.hotel && state.hotel.lat != null ? Math.round(km(HURGHADA, [state.hotel.lat, state.hotel.lon]) * 10) / 10 : null,
       zone: state.type === 'أوفر داي' ? null : state.zone,
       zoneMode: state.zoneTouched ? 'manual' : 'auto',
-      vehicle: state.vehicle, legs: Number(state.legs) || 1,
+      vehicle: state.vehicle, legs: computeLegs(),
+      collectAmount: $('#fCollectAmount') && $('#fCollectAmount').value !== '' ? Number($('#fCollectAmount').value) : null,
+      collectCurrency: state.collectCurrency || 'EGP',
+      collectBy: $('#fCollectBy') ? $('#fCollectBy').value.trim() : '',
       driverName: String(state.driverName == null ? $('#fDriverName').value : state.driverName).trim(),
       driver: String(state.driverPhone == null ? $('#fDriver').value : state.driverPhone).trim(),
-      pickup: state.type === 'أوفر داي' ? $('#fPickup').value.trim() : '',
+      pickup: state.type === 'أوفر داي' ? state.fromPlaces.map(function (p) { return p.name; }).join(' + ') : '',
+      fromPlaces: state.type === 'أوفر داي' ? state.fromPlaces.map(function (p) { return { name: p.name, lat: p.lat, lon: p.lon }; }) : [],
+      toPlace: state.type === 'أوفر داي' ? (state.toPlace ? { name: state.toPlace.name || '', lat: state.toPlace.lat, lon: state.toPlace.lon } : null) : null,
       price: $('#fPrice').value === '' ? null : Number($('#fPrice').value)
     };
     var missing = [];
     if (!body.date) missing.push('التاريخ');
     if (!body.time) missing.push('الوقت');
     if (!body.type) missing.push('نوع الرحلة');
-    if (!body.hotel) missing.push(state.type === 'أوفر داي' ? 'المكان' : 'اسم الفندق');
+    if (!body.hotel) missing.push(state.type === 'أوفر داي' ? 'المكان في «إلى»' : 'اسم الفندق');
     if (!body.vehicle) missing.push('نوع العربية');
     if (!body.legs) missing.push('عدد الفردات');
     if (missing.length) { toast('ناقص: ' + missing.join('، ')); return; }
@@ -911,15 +1105,21 @@ function buildXlsx(trips){
     function row(k, v) { if (v === undefined || v === null || v === '') return; rows += '<div class="dl"><span>' + k + '</span><b>' + v + '</b></div>'; }
     var cn = t.status === 'cancelled';
     row('التاريخ', esc(fmtDate(t.date)) + ' · ' + esc(t.date));
-    row('الوقت', esc(t.time || '—'));
+    row('وقت الذهاب', esc(t.time || '—'));
+    if (t.returnTime) row('وقت العودة', esc(t.returnTime));
     row('نوع الرحلة', esc(t.type || '—'));
     if (t.type !== 'أوفر داي') row('المنطقة', esc(ZONE_LABEL[t.zone] || t.zone || '—'));
-    if (t.type === 'أوفر داي' && t.pickup) row('فنادق التجميع', esc(t.pickup));
+    if (t.type === 'أوفر داي') {
+      var fromNames = (t.fromPlaces || []).map(function (p) { return p.name; }).filter(Boolean);
+      row('من', esc(fromNames.length ? fromNames.join(' + ') : (t.pickup || '—')));
+      row('إلى', esc((t.toPlace && t.toPlace.name) || '—'));
+    }
     row('نوع العربية', esc(t.vehicle || '—'));
     row('عدد الفردات', Number(t.legs) === 2 ? 'فردتان' : 'فردة');
     row('اسم السواق', esc(t.driverName || '—'));
     row('رقم السواق', t.driver ? '<a href="tel:' + esc(t.driver) + '" style="color:var(--brand);text-decoration:none">' + esc(t.driver) + '</a>' : '—');
     if (state.moneyVisible) row('السعر', t.price == null ? '<span style="color:var(--ink3)">لسه من غير سعر</span>' : esc(money(t.price)) + ' ج.م');
+    if (t.collectAmount != null) row('التحصيل', esc(money(t.collectAmount)) + ' ' + esc(curLabel(t.collectCurrency)) + (t.collectBy ? ' — ' + esc(t.collectBy) : ''));
     if (t.type !== 'أوفر داي') {
       row('المسافة من الغردقة', t.distKm != null ? nkm(t.distKm) + ' كم' : '—');
     }
@@ -937,7 +1137,7 @@ function buildXlsx(trips){
     $('#detailBody').innerHTML =
       (cn ? '<div class="cancel-banner">الرحلة دي ملغية — ' + esc(t.cancelledBy || '') + ' · ' + esc(fmtDateTime(t.cancelledAt)) + '</div>' : '')
       + '<div class="detail-hero"><h3>' + esc(t.hotel || '—') + '</h3>'
-      + '<p>' + esc(fmtDate(t.date)) + ' · ' + esc(t.time || '') + ' · ' + esc(t.type || '') + '</p>'
+      + '<p>' + esc(fmtDate(t.date)) + ' · ' + esc(t.time || '') + (t.returnTime ? ' ← ' + esc(t.returnTime) : '') + ' · ' + esc(t.type || '') + '</p>'
       + (state.moneyVisible ? (t.price == null ? '<div class="amt" style="font-size:18px;opacity:.85">بدون سعر</div>' : '<div class="amt">' + money(t.price) + ' <span style="font-size:13px;font-weight:500">ج.م</span></div>') : '<div class="amt" style="font-size:18px;opacity:.75">المبلغ مخفي</div>')
       + '</div>'
       + '<div class="card" style="padding:4px 14px">' + rows + '</div>'
@@ -1066,12 +1266,39 @@ function buildXlsx(trips){
         + '<span style="width:26px;height:26px;border-radius:9px;background:' + m.c + '1a;color:' + m.c + ';display:grid;place-items:center;font-weight:800;flex:0 0 auto">' + m.ic + '</span>'
         + '<div style="flex:1;min-width:0"><b style="font-size:13px;color:' + m.c + '">' + m.t + '</b>'
         + '<div style="font-size:12.5px;font-weight:700;margin-top:2px">' + esc(a.hotel || '—') + '</div>'
-        + '<div style="font-size:12px;color:var(--ink2);margin-top:4px;font-weight:700">' + esc(a.time || '--:--') + ' · ' + esc(a.vehicle || '—') + ' · ' + (Number(a.legs) === 2 ? 'فردتان' : 'فردة') + (a.type ? ' · ' + esc(a.type) : '') + (a.zone ? ' · ' + esc(ZONE_LABEL[a.zone] || a.zone) : '') + '</div>'
+        + '<div style="font-size:12px;color:var(--ink2);margin-top:4px;font-weight:700">' + esc(a.time || '--:--') + (a.returnTime ? ' ← ' + esc(a.returnTime) : '') + ' · ' + esc(a.vehicle || '—') + ' · ' + (Number(a.legs) === 2 ? 'فردتان' : 'فردة') + (a.type ? ' · ' + esc(a.type) : '') + (a.zone ? ' · ' + esc(ZONE_LABEL[a.zone] || a.zone) : '') + '</div>'
         + '<div style="font-size:12px;color:var(--ink2);margin-top:2px">السواق: ' + (a.driver ? '<a href="tel:' + esc(a.driver) + '" style="color:var(--brand);text-decoration:none;font-weight:700">' + esc(a.driver) + '</a>' : '<span style="color:var(--ink3)">مش مسجل</span>') + (a.driverName ? ' · ' + esc(a.driverName) : '') + '</div>'
         + '<div style="font-size:11px;color:var(--ink3);margin-top:3px">' + esc(a.date || '') + ' · ' + esc(fmtDateTime(a.at)) + (a.by ? ' · ' + esc(a.by) : '') + '</div>'
         + '</div></div></div>';
     }).join('');
   }
+  function renderAccCollect(c) {
+    var w = $('#accCollect');
+    if (!w) return;
+    c = c || { byCurrency: [], byCollector: [] };
+    var cur = c.byCurrency || [], by = c.byCollector || [];
+    var html = '<div class="card" style="margin-top:12px"><p class="card-t">التحصيلات</p>';
+    if (!cur.length) {
+      html += '<p class="hint" style="margin:0">لسه محدش سجّل تحصيل. الأوبريشن بيسجله مع كل رحلة.</p></div>';
+      w.innerHTML = html;
+      return;
+    }
+    html += '<p class="card-sub">حسب العملة</p>';
+    cur.forEach(function (x) {
+      html += '<div class="dl"><span>' + esc(curLabel(x.currency)) + ' · ' + x.count + (x.count === 1 ? ' رحلة' : ' رحلات') + '</span>'
+        + '<b>' + esc(money(x.total)) + ' ' + esc(curLabel(x.currency)) + '</b></div>';
+    });
+    html += '<p class="card-sub" style="margin-top:14px">حسب اللي حصّل</p>';
+    by.forEach(function (p) {
+      html += '<div class="coll-who"><b>' + esc(p.name) + '</b><span>' + p.count + (p.count === 1 ? ' رحلة' : ' رحلات') + '</span></div>';
+      p.byCurrency.forEach(function (x) {
+        html += '<div class="dl"><span>' + esc(curLabel(x.currency)) + '</span><b>' + esc(money(x.total)) + ' ' + esc(curLabel(x.currency)) + '</b></div>';
+      });
+    });
+    html += '</div>';
+    w.innerHTML = html;
+  }
+
   function subscribePush() {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) { toast('الموبايل ده مش بيدعم الإشعارات'); return; }
     api('GET', '/push/key').then(function (k) {
@@ -1176,6 +1403,7 @@ function buildXlsx(trips){
       }
       if (!html) html = '<div class="empty" style="padding:28px 16px"><h3>لسه مفيش حسابات</h3><p>أول ما تحددي سعر لأي رحلة، هتظهر هنا لوحدها.</p></div>';
       $('#accLedger').innerHTML = html;
+      renderAccCollect(d.collections);
       $$('#accLedger .trip').forEach(function (btn) {
         btn.onclick = function () {
           var t = state.trips.filter(function (x) { return x.id === btn.dataset.accid; })[0];
@@ -1278,6 +1506,7 @@ function buildXlsx(trips){
           + '<div class="t-time"><b>' + esc(t.time || '--:--') + '</b><span>' + esc(t.vehicle || '') + '</span></div>'
           + '<div class="t-main"><p class="t-hotel">' + esc(t.hotel || '—') + '</p>'
           + '<div class="t-meta">' + typeTag(t.type) + '<span class="tag legs">' + (Number(t.legs) === 2 ? 'فردتان' : 'فردة') + '</span>'
+          + (t.returnTime ? '<span class="tag">عودة ' + esc(t.returnTime) + '</span>' : '')
           + (t.zone ? '<span class="tag">' + esc(ZONE_LABEL[t.zone] || t.zone) + '</span>' : '')
           + (cn ? '<span class="tag warn" style="background:#fde8e8;border-color:#fbc9c9;color:#b91c1c">ملغية</span>' : '') + '</div>'
           + '<div class="t-sub">' + (t.driverName ? '<i>' + esc(t.driverName) + '</i>' : '') + (t.driver ? '<i>' + esc(t.driver) + '</i>' : '') + '</div></div>'
@@ -1348,16 +1577,16 @@ function buildXlsx(trips){
     }
     $('#q').addEventListener('input', renderList);
     $('#fHotel').addEventListener('input', onHotelInput);
+    $('#fFromSearch').addEventListener('input', onFromInput);
+    $('#fTo').addEventListener('input', onToInput);
+    bindTimeField('#fTime');
+    bindTimeField('#fReturnTime');
     $('#segType').addEventListener('click', function (e) {
       var b = e.target.closest('.seg-btn'); if (!b) return;
       if (b.classList.contains('locked')) return;
       state.type = b.dataset.type;
-      if (state.type === 'أوفر داي' && state.hotel) state.hotel = { name: $('#fHotel').value.trim(), addr: '', lat: null, lon: null };
+      if (state.type !== 'أوفر داي' && !$('#fHotel').value.trim()) state.hotel = null;
       renderType();
-    });
-    $('#segLegs').addEventListener('click', function (e) {
-      var b = e.target.closest('.seg-btn'); if (!b) return;
-      state.legs = Number(b.dataset.legs); renderLegs();
     });
     $$('[data-close]').forEach(function (el) {
       el.addEventListener('click', function () { var s = el.closest('.sheet'); if (s) closeSheet('#' + s.id); });
@@ -1389,6 +1618,11 @@ function buildXlsx(trips){
       };
       rd.readAsText(f);
     };
+    $('#curChips').addEventListener('click', function (e) {
+      var b = e.target.closest('.chip'); if (!b) return;
+      state.collectCurrency = b.dataset.cur || 'EGP';
+      renderCurChips();
+    });
     $('#monthPrev').onclick = function () { monthShift(-1); };
     $('#monthNext').onclick = function () { monthShift(1); };
     $('#btnLockAcc').onclick = function () { accUnlocked = false; renderAccGate(); switchPage('ops'); toast('الصفحة اتقفلت'); };

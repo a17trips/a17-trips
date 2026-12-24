@@ -30,6 +30,31 @@ The ALAMID Travel Egypt logo (horizontal, white, transparent PNG) is part of the
 
 The file is `public/logo.png` (816x282). Replace that one file to change the logo everywhere; nothing else needs editing.
 
+## Times and legs
+
+- Every trip has **وقت الذهاب** and **وقت العودة**, both typed and shown as 24-hour `HH:MM` (07:30, 15:45). There is no AM/PM anywhere in the app.
+- The return time is optional; a one-way trip leaves it empty. Both fields are always on the form.
+- Typing `0730` or `7:30` becomes `07:30` on blur; anything that is not a valid 24-hour time is rejected with a short message.
+- **عدد الفردات is derived, not typed**: a trip with a return time is **فردتان**, one without is **فردة**, and airport trips (مطار) stay **فردتان** whatever the times. The form shows the computed value read-only; the server recomputes it on every save, so it can never disagree with the times.
+
+## Collections (التحصيلات)
+
+- Each trip can carry a **collection**: the amount, the currency (ج.م / يورو / دولار) and the name of the person who collected it.
+- **Ops enters it** in the trip form — and still sees no prices and no totals anywhere.
+- She and Ahmed see it on the trip (detail row «التحصيل») and in the accounts page summary.
+- The accounts page has a **التحصيلات** card: totals by currency, and totals by collector (per currency, never summed across currencies). Cancelled trips are excluded, as everywhere.
+- Amounts print in full with separators and the currency beside them (2,500 ج.م · 120 دولار · 60 يورو).
+- The driver-details role («أوبريشن عم أحمد») sees neither the collection nor the price, and a save from that role cannot touch either.
+
+## «من / وإلى» (was: فنادق التجميع)
+
+For **أوفر داي** trips the old «فنادق التجميع» text field is replaced by a route block:
+
+- **من** — one or more pickup hotels. Each one is added through the same hotel search as the rest of the app, so its coordinates (and therefore its zone) come with it. Add as many as the trip needs, remove any with ✕.
+- **إلى** — typed by hand, Arabic allowed (`القاهره`, `الاقصر`, `مطار الغردقة`…). The lookup resolves Arabic place names, and unlike the hotel search it is **not limited to the Hurghada area**: it searches all of Egypt (Nominatim in Arabic, then Photon as a fallback). Picking a result stores its coordinates; if nothing is found, the typed name is still saved.
+- The trip's `hotel` field carries the «إلى» name, so lists, alerts and the month view read normally.
+- **Zone**: it keeps being computed from a real location. For أوفر داي it is taken from «إلى» (or the first pickup that has coordinates) **only when that place is within 60 km of Hurghada** — a Cairo or Luxor overday has no zone, exactly as before. For every other trip type the zone still comes from the hotel, unchanged.
+
 ## Month view
 
 A third tab, **الشهر**, next to الحسابات — visible to her and to Ahmed only, and locked behind the same passcode as the accounts page (it carries prices).
