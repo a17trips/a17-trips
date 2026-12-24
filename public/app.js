@@ -424,7 +424,7 @@ function buildXlsx(trips){
     $('#idChip').title = me.roleLabel || '';
     $('#uAv').textContent = (me.name || '•').trim().charAt(0);
     var hero = $('#heroCard'); if (hero) hero.hidden = !state.moneyVisible;
-    $('#btnAdd').hidden = !(me.role === 'owner' || me.role === 'ops');
+    $('#btnAdd').hidden = me.role !== 'ops';
     $('#btnExport').hidden = me.role !== 'owner';
     $('#btnExportTop').hidden = me.role !== 'owner';
     $('#btnAlerts').hidden = !(me.role === 'owner' || me.role === 'ahmed');
@@ -540,7 +540,7 @@ function buildXlsx(trips){
       html += '</section>';
     });
     $('#days').innerHTML = html;
-    $('#emptyWrap').innerHTML = list.length ? '' : '<div class="empty"><div class="art"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18"/><path d="M5 17l1.5-6h11L19 17"/><path d="M8 11V7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4"/></svg></div><h3>' + (q ? 'مفيش نتيجة للبحث' : 'لسه مفيش رحلات') + '</h3><p>' + (q ? 'جرّبي اسم تاني.' : 'دوسي على «رحلة جديدة» وأول رحلة هتظهر هنا.') + '</p></div>';
+    $('#emptyWrap').innerHTML = list.length ? '' : '<div class="empty"><div class="art"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18"/><path d="M5 17l1.5-6h11L19 17"/><path d="M8 11V7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4"/></svg></div><h3>' + (q ? 'مفيش نتيجة للبحث' : 'لسه مفيش رحلات') + '</h3><p>' + (q ? 'جرّبي اسم تاني.' : ((state.me && state.me.role === 'ops') ? 'دوسي على «رحلة جديدة» وأول رحلة هتظهر هنا.' : 'أول ما الأوبريشن يدخل رحلة، هتظهر هنا.')) + '</p></div>';
     $$('#days .trip').forEach(function (b) { b.onclick = function () { openDetail(b.dataset.id); }; });
     var more = $('#loadOlder');
     if (more) more.onclick = function () {
@@ -853,9 +853,7 @@ function buildXlsx(trips){
     if (role === 'ahmed') foot = '<p class="hint" style="margin:0;text-align:center;width:100%">عرض بس. أي تعديل بيبان في سجل التعديلات.</p>';
     else if (role === 'driver') foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">اسم ورقم السواق</button>';
     else if (role === 'owner') foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">تعديل السعر</button>'
-      + '<button class="btn btn-ghost" id="btnDeparted">' + (t.departedAt ? 'طلعت ✓' : 'طلعت') + '</button>'
-      + '<button class="btn btn-ghost" id="btnCancelTrip">' + (cn ? 'إرجاع' : 'إلغاء') + '</button>'
-      + '<button class="btn btn-ghost" id="btnDel" style="color:#b91c1c;border-color:#fecaca">حذف</button>';
+      + '<button class="btn btn-ghost" id="btnDeparted">' + (t.departedAt ? 'طلعت ✓' : 'طلعت') + '</button>';
     else foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">تعديل</button>'
       + '<button class="btn btn-ghost" id="btnDeparted">' + (t.departedAt ? 'طلعت ✓' : 'طلعت') + '</button>'
       + '<button class="btn btn-ghost" id="btnCancelTrip" style="color:#b91c1c;border-color:#fecaca">' + (cn ? 'إرجاع' : 'إلغاء') + '</button>';
@@ -873,12 +871,6 @@ function buildXlsx(trips){
       if (!confirm('تسجّلي إن الرحلة دي طلعت؟ هيتبعت تنبيه لأحمد.')) return;
       api('POST', '/trips/' + t.id + '/depart').then(function () { closeSheet('#sheetDetail'); return refresh(); })
         .then(function () { toast('اتسجل إن الرحلة طلعت'); }).catch(function (e) { toast(e.message); });
-    };
-    var bx = $('#btnDel');
-    if (bx) bx.onclick = function () {
-      if (!confirm('تحذفي الرحلة نهائي؟')) return;
-      api('DELETE', '/trips/' + t.id).then(function () { closeSheet('#sheetDetail'); return refresh(); })
-        .then(function () { toast('الرحلة اتحذفت'); }).catch(function (e) { toast(e.message); });
     };
     openSheet('#sheetDetail');
   }

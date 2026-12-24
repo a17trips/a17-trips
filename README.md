@@ -11,12 +11,14 @@ Same app she approved (same screens, same look), but with a real backend:
 
 | Role | Sees | Can do |
 |---|---|---|
-| `owner` (her) | everything, all money, all totals, accounts page | edit **price only** on a trip, delete a trip, mark departed / cancel, export, import, accounts page |
+| `owner` (her) | everything, all money, all totals, month view, accounts page | sets and edits the **price only** on a trip, marks a trip departed, exports, imports the old backup, accounts page. **Cannot add a trip, cancel a trip, delete a trip, or edit a trip's own fields** — that is the ops job |
 | `ahmed` | trips with prices and totals, accounts page, alerts | nothing (read-only everywhere) |
 | `ops` (each operations person) | trips **without any money** and without totals | add a trip, edit a trip's data, mark departed / cancel |
 | `driver` (driver-details role) | trips **without any money**, no totals, no alerts | **only** the driver's name and phone number on a trip — nothing else: cannot add, edit anything else, cancel or delete |
 
 Cancelled trips stay visible with the red mark and are excluded from every total.
+Nothing deletes a trip — not even her: a wrong entry is cancelled by ops and stays visible. Adding, editing and cancelling trips belong to ops only; her account is read + price.
+One deliberate exception worth knowing: the «استيراد من النسخة القديمة» import on the accounts page creates trips, and it is hers — it is the one-time migration of the old prototype, not day-to-day entry.
 The accounts page is fed from the priced trips and still asks for her local passcode as a second lock.
 
 ## Branding

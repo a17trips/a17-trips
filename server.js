@@ -61,7 +61,7 @@ function parseCookies(req) {
 const ROLE_LABEL = { owner: 'صاحبة الشغل', ahmed: 'أحمد 17', ops: 'الأوبريشن', driver: 'بيانات السواقين' };
 const MONEY_VISIBLE = { owner: true, ahmed: true, ops: false, driver: false };
 const CAN_SEE_ALERTS = { owner: true, ahmed: true, ops: false, driver: false };
-const CAN_ADD_TRIP = { owner: true, ahmed: false, ops: true, driver: false };
+const CAN_ADD_TRIP = { owner: false, ahmed: false, ops: true, driver: false };
 
 function json(res, code, obj, extraHeaders) {
   const body = JSON.stringify(obj);
@@ -238,7 +238,7 @@ api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
 };
 
 api['POST /api/trips/:id/cancel'] = async (req, res, user, params) => {
-  if (user.role === 'ahmed' || user.role === 'driver') return json(res, 403, { error: 'مش مسموح' });
+  if (user.role !== 'ops') return json(res, 403, { error: 'الإلغاء للأوبريشن بس' });
   const t = DATA.trips.find((x) => x.id === params.id);
   if (!t) return json(res, 404, { error: 'الرحلة مش موجودة' });
   const at = nowISO();
@@ -252,7 +252,7 @@ api['POST /api/trips/:id/cancel'] = async (req, res, user, params) => {
 };
 
 api['POST /api/trips/:id/restore'] = async (req, res, user, params) => {
-  if (user.role === 'ahmed' || user.role === 'driver') return json(res, 403, { error: 'مش مسموح' });
+  if (user.role !== 'ops') return json(res, 403, { error: 'الإرجاع للأوبريشن بس' });
   const t = DATA.trips.find((x) => x.id === params.id);
   if (!t) return json(res, 404, { error: 'الرحلة مش موجودة' });
   const at = nowISO();
@@ -278,12 +278,8 @@ api['POST /api/trips/:id/depart'] = async (req, res, user, params) => {
 };
 
 api['DELETE /api/trips/:id'] = async (req, res, user, params) => {
-  if (user.role !== 'owner') return json(res, 403, { error: 'الحذف لصاحبة الشغل بس' });
-  const i = DATA.trips.findIndex((x) => x.id === params.id);
-  if (i < 0) return json(res, 404, { error: 'الرحلة مش موجودة' });
-  DATA.trips.splice(i, 1);
-  await saveData();
-  json(res, 200, { ok: true });
+  /* nobody deletes a trip: a wrong entry is cancelled (stays visible, out of the totals) */
+  return json(res, 403, { error: 'الحذف مقفول. الرحلات بتتلغي وبتفضل ظاهرة' });
 };
 
 function pushAlert(kind, trip, by) {
