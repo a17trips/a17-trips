@@ -58,7 +58,7 @@ function parseCookies(req) {
 }
 
 /* ---------------- helpers ---------------- */
-const ROLE_LABEL = { owner: 'صاحبة الشغل', ahmed: 'أحمد 17', ops: 'الأوبريشن', driver: 'بيانات السواقين' };
+const ROLE_LABEL = { owner: 'صاحبة الشغل', ahmed: 'أحمد 17', ops: 'الأوبريشن', driver: 'أوبريشن عم أحمد' };
 const MONEY_VISIBLE = { owner: true, ahmed: true, ops: false, driver: false };
 const CAN_SEE_ALERTS = { owner: true, ahmed: true, ops: false, driver: false };
 const CAN_ADD_TRIP = { owner: false, ahmed: false, ops: true, driver: false };
@@ -264,7 +264,7 @@ api['POST /api/trips/:id/restore'] = async (req, res, user, params) => {
 };
 
 api['POST /api/trips/:id/depart'] = async (req, res, user, params) => {
-  if (user.role === 'ahmed' || user.role === 'driver') return json(res, 403, { error: 'مش مسموح' });
+  if (user.role !== 'ops') return json(res, 403, { error: 'تسجيل «طلعت» للأوبريشن بس' });
   const t = DATA.trips.find((x) => x.id === params.id);
   if (!t) return json(res, 404, { error: 'الرحلة مش موجودة' });
   const at = nowISO();

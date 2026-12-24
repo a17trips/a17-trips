@@ -11,13 +11,13 @@ Same app she approved (same screens, same look), but with a real backend:
 
 | Role | Sees | Can do |
 |---|---|---|
-| `owner` (her) | everything, all money, all totals, month view, accounts page | sets and edits the **price only** on a trip, marks a trip departed, exports, imports the old backup, accounts page. **Cannot add a trip, cancel a trip, delete a trip, or edit a trip's own fields** — that is the ops job |
+| `owner` (her) | everything, all money, all totals, month view, accounts page | **only** sets and edits the price on a trip, plus exports, imports the old backup and the accounts page. **Cannot add a trip, edit its fields, mark it departed, cancel it or delete it** — all of that is the ops job |
 | `ahmed` | trips with prices and totals, accounts page, alerts | nothing (read-only everywhere) |
 | `ops` (each operations person) | trips **without any money** and without totals | add a trip, edit a trip's data, mark departed / cancel |
-| `driver` (driver-details role) | trips **without any money**, no totals, no alerts | **only** the driver's name and phone number on a trip — nothing else: cannot add, edit anything else, cancel or delete |
+| `driver` (role label «أوبريشن عم أحمد» — the person who assigns drivers) | trips **without any money**, no totals, no alerts | **only** the driver's name and phone number on a trip — nothing else: cannot add, edit anything else, cancel or delete |
 
 Cancelled trips stay visible with the red mark and are excluded from every total.
-Nothing deletes a trip — not even her: a wrong entry is cancelled by ops and stays visible. Adding, editing and cancelling trips belong to ops only; her account is read + price.
+Nothing deletes a trip — not even her: a wrong entry is cancelled by ops and stays visible. Adding, editing, marking departed and cancelling trips belong to ops only; her account is read + price.
 One deliberate exception worth knowing: the «استيراد من النسخة القديمة» import on the accounts page creates trips, and it is hers — it is the one-time migration of the old prototype, not day-to-day entry.
 The accounts page is fed from the priced trips and still asks for her local passcode as a second lock.
 
@@ -53,7 +53,7 @@ Add as many operations people (and driver-detail people) as she needs — there 
 
 ```bash
 node add-user.js ops3@a17.local "محمود" ops
-node add-user.js drv1@a17.local "محمد سيد" driver
+node add-user.js drv1@a17.local "أوبريشن عم أحمد" driver
 ```
 
 Amounts are always printed in full with thousands separators (e.g. 512,340 ج.م), never abbreviated or rounded.
@@ -139,6 +139,7 @@ server.js          HTTP server, API, roles, push
 db.js              storage: data.json or Postgres jsonb
 seed.js            creates the first accounts, prints passwords once
 add-user.js        adds one person (unlimited)
+rename-user.js     changes a person's display name
 public/index.html  the app (same markup and CSS as the approved prototype)
 public/app.js      the app logic, talking to the API
 public/sw.js       service worker, push only

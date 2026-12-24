@@ -432,7 +432,7 @@ function buildXlsx(trips){
     var topSub = $('#topSub');
     if (topSub) topSub.textContent = me.role === 'ops' ? 'التشغيلات — إدخال الرحلات'
       : (me.role === 'ahmed' ? 'التشغيلات — عرض'
-      : (me.role === 'driver' ? 'التشغيلات — بيانات السواقين' : 'التشغيلات والرحلات'));
+      : (me.role === 'driver' ? 'التشغيلات — أوبريشن عم أحمد' : 'التشغيلات والرحلات'));
     renderAlertBadge();
     renderAccGate();
   }
@@ -901,8 +901,7 @@ function buildXlsx(trips){
     var foot = '';
     if (role === 'ahmed') foot = '<p class="hint" style="margin:0;text-align:center;width:100%">عرض بس. أي تعديل بيبان في سجل التعديلات.</p>';
     else if (role === 'driver') foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">اسم ورقم السواق</button>';
-    else if (role === 'owner') foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">تعديل السعر</button>'
-      + '<button class="btn btn-ghost" id="btnDeparted">' + (t.departedAt ? 'طلعت ✓' : 'طلعت') + '</button>';
+    else if (role === 'owner') foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">تعديل السعر</button>';
     else foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">تعديل</button>'
       + '<button class="btn btn-ghost" id="btnDeparted">' + (t.departedAt ? 'طلعت ✓' : 'طلعت') + '</button>'
       + '<button class="btn btn-ghost" id="btnCancelTrip" style="color:#b91c1c;border-color:#fecaca">' + (cn ? 'إرجاع' : 'إلغاء') + '</button>';
