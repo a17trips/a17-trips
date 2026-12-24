@@ -388,7 +388,7 @@ function buildXlsx(trips){
 
 
   /* ---------- state ---------- */
-  var state = { month: new Date().toISOString().slice(0, 7), rangeStart: new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), older: 0, trips: [], alerts: [], me: null, moneyVisible: false, hotel: null, sug: null, zone: null, zoneTouched: false, type: null, legs: null, vehicle: null, editId: null, priceOnly: false };
+  var state = { driverPhone: '', driverName: '', month: new Date().toISOString().slice(0, 7), rangeStart: new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), older: 0, trips: [], alerts: [], me: null, moneyVisible: false, hotel: null, sug: null, zone: null, zoneTouched: false, type: null, legs: null, vehicle: null, editId: null, priceOnly: false };
   var map = null, pin = null, line = null, hurgPin = null;
   var GEO_KEY = 'a17_geo_cache', PIN_KEY = 'a17_pin', SEEN_KEY = 'a17_alerts_seen';
 
@@ -713,6 +713,19 @@ function buildXlsx(trips){
     return s;
   }
 
+  function applyDriverFields() {
+    var f = $('#fDriver'), n = $('#fDriverName');
+    if (f && !f.disabled && f.value !== String(state.driverPhone == null ? '' : state.driverPhone)) f.value = String(state.driverPhone == null ? '' : state.driverPhone);
+    if (n && !n.disabled && n.value !== String(state.driverName == null ? '' : state.driverName)) n.value = String(state.driverName == null ? '' : state.driverName);
+  }
+  function setPickDiag(msg) {
+    var d = $('#pickDiag');
+    if (!d) return;
+    if (!msg) { d.hidden = true; d.textContent = ''; return; }
+    d.hidden = false;
+    d.textContent = msg;
+  }
+
   function setFieldValue(sel, val) {
     var el = $(sel);
     if (!el || el.disabled) return false;
@@ -741,24 +754,31 @@ function buildXlsx(trips){
 
     navigator.contacts.select(['tel', 'name'], { multiple: false }).then(function (list) {
       endPick();
-      if (!list || !list.length) return;               /* she closed it: nothing changes */
+      if (!list || !list.length) { setPickDiag('picked: no result'); return; }   /* she closed it: nothing changes */
       var c = list[0] || {};
       var tel = firstVal(c.tel);
       var nm = firstVal(c.name);
+      var raw = '';
+      try { raw = JSON.stringify(c); } catch (e) { raw = String(c); }
+      if (raw && raw.length > 140) raw = raw.slice(0, 140) + '…';
+      setPickDiag('picked · tel: ' + (tel || '—') + ' · name: ' + (nm || '—') + (!tel && !nm ? ' · raw: ' + (raw || 'empty') : ''));
       if (!tel && !nm) {
         /* nothing usable came back: say so instead of doing nothing silently */
         try { localStorage.setItem('a17_last_pick', JSON.stringify(c).slice(0, 500)); } catch (e) {}
         toast('جهة الاتصال دي مفيهاش رقم متسجل');
         return;
       }
-      var wrotePhone = tel ? setFieldValue('#fDriver', normPhone(tel)) : false;
-      if (nm) {
-        var nameEl = $('#fDriverName');
-        if (nameEl && !nameEl.value.trim()) setFieldValue('#fDriverName', nm);
-      }
-      if (tel && !wrotePhone) toast('خانة الرقم مقفولة، اكتبي الرقم بإيدك');
+      /* the form keeps its own copy of these two values, so a re-render can never
+         wipe what the picker returned: write the state, then render from it */
+      if (tel) state.driverPhone = normPhone(tel);
+      if (nm && !String(state.driverName || '').trim()) state.driverName = nm;
+      applyDriverFields();
+      setTimeout(applyDriverFields, 300);
+      var wrotePhone = tel ? true : false;
+      if (tel && $('#fDriver') && $('#fDriver').disabled) { wrotePhone = false; toast('خانة الرقم مقفولة، اكتبي الرقم بإيدك'); }
     }).catch(function (err) {
       endPick();
+      setPickDiag('picked: error ' + ((err && (err.name || err.message)) ? (err.name || err.message) : 'unknown'));
       /* refused / cancelled / unsupported: the field stays a normal input */
       if (err && err.name && err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
         try { localStorage.setItem('a17_pick_error', (err.name || '') + ': ' + (err.message || '')); } catch (e) {}
@@ -781,8 +801,10 @@ function buildXlsx(trips){
     $('#fDate').value = trip ? trip.date : todayISO();
     $('#fTime').value = trip ? trip.time : '';
     $('#fHotel').value = trip ? trip.hotel : '';
-    $('#fDriver').value = trip ? (trip.driver || '') : '';
-    $('#fDriverName').value = trip ? (trip.driverName || '') : '';
+    state.driverPhone = trip ? (trip.driver || '') : '';
+    state.driverName = trip ? (trip.driverName || '') : '';
+    applyDriverFields();
+    setPickDiag('');
     $('#fPickup').value = trip ? (trip.pickup || '') : '';
     $('#fPrice').value = trip && trip.price != null ? trip.price : '';
     $('#results').innerHTML = '';
@@ -812,6 +834,7 @@ function buildXlsx(trips){
     if (priceCard) priceCard.hidden = !state.moneyVisible;
     if (state.hotel && state.hotel.lat != null) { $('#picked').classList.add('show'); afterCoords(); } else { $('#picked').classList.remove('show'); renderZone(); }
     if (state.priceOnly && state.moneyVisible) setTimeout(function () { var pf = $('#fPrice'); if (pf) { pf.focus(); try { pf.select(); } catch (e) {} } }, 380);
+    applyDriverFields();
     openSheet('#sheetForm');
   }
   function lockFields(on) {
@@ -834,8 +857,8 @@ function buildXlsx(trips){
     if (state.me && state.me.role === 'driver') {
       if (!state.editId) { toast('مش مسموح'); return; }
       api('PATCH', '/trips/' + state.editId, {
-        driverName: $('#fDriverName').value.trim(),
-        driver: $('#fDriver').value.trim()
+        driverName: String(state.driverName == null ? '' : state.driverName).trim(),
+        driver: String(state.driverPhone == null ? '' : state.driverPhone).trim()
       }).then(function () {
         closeSheet('#sheetForm'); state.editId = null;
         return refresh();
@@ -860,7 +883,8 @@ function buildXlsx(trips){
       zone: state.type === 'أوفر داي' ? null : state.zone,
       zoneMode: state.zoneTouched ? 'manual' : 'auto',
       vehicle: state.vehicle, legs: Number(state.legs) || 1,
-      driverName: $('#fDriverName').value.trim(), driver: $('#fDriver').value.trim(),
+      driverName: String(state.driverName == null ? $('#fDriverName').value : state.driverName).trim(),
+      driver: String(state.driverPhone == null ? $('#fDriver').value : state.driverPhone).trim(),
       pickup: state.type === 'أوفر داي' ? $('#fPickup').value.trim() : '',
       price: $('#fPrice').value === '' ? null : Number($('#fPrice').value)
     };
@@ -1295,6 +1319,23 @@ function buildXlsx(trips){
     $('#btnExport').onclick = exportXlsx;
     $('#btnExportTop').onclick = exportXlsx;
     $('#btnSave').onclick = saveForm;
+    ['#fDriver', '#fDriverName'].forEach(function (sel) {
+      var el = $(sel);
+      if (!el) return;
+      el.addEventListener('input', function () {
+        if (sel === '#fDriver') state.driverPhone = el.value; else state.driverName = el.value;
+      });
+    });
+    /* coming back from the contacts sheet: whatever happened to the DOM while the
+       picker was open, the two driver fields are rendered again from the form state */
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return;
+      var sf = $('#sheetForm');
+      if (sf && sf.classList.contains('open')) {
+        applyDriverFields();
+        setTimeout(applyDriverFields, 250);
+      }
+    });
     if (contactsSupported()) {
       var pickBtn = $('#btnPickContact');
       if (pickBtn) { pickBtn.hidden = false; pickBtn.onclick = function (e) { e.preventDefault(); e.stopPropagation(); pickDriverContact(); }; }
