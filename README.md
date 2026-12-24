@@ -92,6 +92,19 @@ Next to «رقم السواق» there is a small contacts button, and the first 
 - If she closes the picker or refuses, nothing happens and she types the number as before.
 - Egyptian numbers saved in international form are converted to the local form on the way in (`+20 100 123 4567` → `01001234567`); anything else is kept as-is with spaces and dashes removed.
 
+## Installing it on the phone (PWA)
+
+The app is a real installable web app, not a browser shortcut:
+
+- `public/manifest.webmanifest` — name **ALAMID Trip**, short name **ALAMID** (the home-screen label), `standalone` display, portrait, Arabic/RTL, theme colour `#0f766e`.
+- Icons: the ALAMID logo (white, from `logo.png`) centred on the brand turquoise gradient — `icon-192.png`, `icon-512.png` (both `any`) and `icon-maskable-512.png` (`maskable`, logo kept inside the safe circle so Android's round/squircle masks never clip it). Plus `apple-touch-icon.png` (180) for the iPhone home screen and `favicon-32.png` for the browser tab.
+- `sw.js` now has a network pass-through fetch handler (nothing is cached — trips and prices must always be live). A fetch handler is also part of what makes Chrome install the app properly.
+- The manifest is linked in `<head>`, with `theme-color`, `apple-mobile-web-app-title` (ALAMID) and `mobile-web-app-capable`.
+
+How she installs it: open the URL in Chrome on Android → menu → **Install app** (or the install banner). Chrome then installs a real app (WebAPK) and the little Chrome badge disappears from the icon. **If she added it earlier as a shortcut, the old shortcut has to be removed and the app installed again after this version is deployed** — a shortcut created before the manifest existed keeps the badge.
+
+On iPhone: Safari → Share → Add to Home Screen. iOS uses `apple-touch-icon.png` and the label ALAMID; there is no Chrome badge there, but iOS has no install prompt either.
+
 ## Notifications
 
 - Web Push (VAPID). Keys are generated on first boot and stored in the database.

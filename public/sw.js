@@ -1,4 +1,10 @@
 /* service worker: only for push notifications */
+/* network pass-through: the app is live data (prices, trips), so nothing is cached.
+   Having a fetch handler is also what makes the app installable on Android. */
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith(fetch(event.request));
+});
 self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', (event) => {
