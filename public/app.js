@@ -429,7 +429,7 @@ function buildXlsx(trips){
 
 
   /* ---------- state ---------- */
-  var state = { fromPlaces: [], toPlace: null, collectCurrency: 'EGP', driverPhone: '', driverName: '', month: new Date().toISOString().slice(0, 7), rangeStart: new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), older: 0, trips: [], alerts: [], me: null, moneyVisible: false, hotel: null, sug: null, zone: null, zoneTouched: false, type: null, legs: null, vehicle: null, editId: null, priceOnly: false };
+  var state = { fromPlaces: [], toPlaces: [], toPlace: null, collectCurrency: 'EGP', driverPhone: '', driverName: '', month: new Date().toISOString().slice(0, 7), rangeStart: new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), older: 0, trips: [], alerts: [], me: null, moneyVisible: false, hotel: null, sug: null, zone: null, zoneTouched: false, type: null, legs: null, vehicle: null, editId: null, priceOnly: false };
   var map = null, pin = null, line = null, hurgPin = null;
   var GEO_KEY = 'a17_geo_cache', PIN_KEY = 'a17_pin', SEEN_KEY = 'a17_alerts_seen';
 
@@ -736,6 +736,27 @@ function buildXlsx(trips){
       b.onclick = function () { state.fromPlaces.splice(Number(b.dataset.i), 1); renderFromList(); applyRouteLocation(); };
     });
   }
+  function renderToList() {
+    var w = $('#toList');
+    if (!w) return;
+    w.innerHTML = state.toPlaces.map(function (p, i) {
+      return '<span class="from-chip">' + esc(p.name) + '<button type="button" data-i="' + i + '" aria-label="حذف">✕</button></span>';
+    }).join('');
+    $$('#toList .from-chip button').forEach(function (b) {
+      b.onclick = function () { state.toPlaces.splice(Number(b.dataset.i), 1); state.toPlace = state.toPlaces[0] || null; renderToList(); applyRouteLocation(); };
+    });
+  }
+  function addToPlace(place) {
+    if (!place || !place.name) return;
+    if (state.toPlaces.some(function (p) { return p.name === place.name; })) return;
+    state.toPlaces.push(place);
+    state.toPlace = state.toPlaces[0];
+    $('#fTo').value = '';
+    $('#toResults').innerHTML = '';
+    $('#toHint').hidden = true;
+    renderToList();
+    applyRouteLocation();
+  }
   function resRowHtml(r, i) {
     return '<button type="button" class="res" data-i="' + i + '"><span class="res-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>'
       + '<span class="res-t"><b>' + esc(r.name) + '</b><span>' + esc(r.addr) + '</span></span></button>';
@@ -745,7 +766,8 @@ function buildXlsx(trips){
     var isOver = state.type === 'أوفر داي';
     if (!isOver && state.hotel && state.hotel.lat != null) return;   /* the hotel is the anchor */
     var src = null;
-    if (state.toPlace && state.toPlace.lat != null) src = { name: state.toPlace.name, addr: '', lat: state.toPlace.lat, lon: state.toPlace.lon };
+    var toWithCoords = state.toPlaces.filter(function (p) { return p.lat != null; })[0];
+    if (toWithCoords) src = { name: toWithCoords.name, addr: '', lat: toWithCoords.lat, lon: toWithCoords.lon };
     if (!src) {
       var fp = state.fromPlaces.filter(function (p) { return p.lat != null; })[0];
       if (fp) src = { name: fp.name, addr: '', lat: fp.lat, lon: fp.lon };
@@ -799,24 +821,29 @@ function buildXlsx(trips){
     var q = $('#fTo').value.trim();
     clearTimeout(toTimer);
     var res = $('#toResults');
-    /* what she types is the value, even when the lookup finds nothing */
-    state.toPlace = { name: q, lat: state.toPlace && state.toPlace.name === q ? state.toPlace.lat : null, lon: state.toPlace && state.toPlace.name === q ? state.toPlace.lon : null };
-    applyRouteLocation();
-    if (q.length < 2) { res.innerHTML = ''; return; }
+    if (!q) { res.innerHTML = ''; $('#toHint').hidden = true; return; }
+    /* what she types can always be added as it is */
+    var addRow = '<button type="button" class="res add-row" data-add="1"><span class="res-ic">＋</span>'
+      + '<span class="res-t"><b>إضافة «' + esc(q) + '»</b><span>زي ما هي، من غير مكان على الخريطة</span></span></button>';
+    res.innerHTML = addRow;
+    var wireAdd = function () {
+      $$('#toResults .add-row').forEach(function (b) { b.onclick = function () { addToPlace({ name: q, lat: null, lon: null }); }; });
+    };
+    wireAdd();
+    if (q.length < 2) return;
     toTimer = setTimeout(function () {
       var seq = ++toSeq;
       geocodeAny(q).then(function (list) {
         if (seq !== toSeq) return;
-        if (!list.length) { res.innerHTML = ''; $('#toHint').hidden = false; $('#toHint').textContent = 'مفيش مكان بالاسم ده على الخريطة — الاسم اللي كتبتيه هيتحفظ زي ما هو.'; return; }
+        if (!list.length) { $('#toHint').hidden = false; $('#toHint').textContent = 'مفيش مكان بالاسم ده على الخريطة — تقدري تضيفيه زي ما هو.'; return; }
         $('#toHint').hidden = true;
-        res.innerHTML = list.map(resRowHtml).join('');
+        res.innerHTML = addRow + list.map(resRowHtml).join('');
+        wireAdd();
         $$('#toResults .res').forEach(function (b) {
+          if (b.dataset.add) return;
           b.onclick = function () {
             var r = list[Number(b.dataset.i)];
-            state.toPlace = { name: r.name, lat: r.lat, lon: r.lon };
-            $('#fTo').value = r.name;
-            res.innerHTML = '';
-            applyRouteLocation();
+            addToPlace({ name: r.name, lat: r.lat, lon: r.lon });
           };
         });
       });
@@ -980,12 +1007,14 @@ function buildXlsx(trips){
     setPickDiag('');
     $('#fReturnTime').value = trip ? (trip.returnTime || '') : '';
     state.fromPlaces = (trip && trip.fromPlaces ? trip.fromPlaces : []).slice();
-    state.toPlace = trip && trip.toPlace ? Object.assign({}, trip.toPlace) : (trip && trip.pickup ? { name: trip.pickup, lat: null, lon: null } : null);
+    state.toPlaces = (trip && trip.toPlaces && trip.toPlaces.length ? trip.toPlaces
+      : (trip && trip.toPlace && trip.toPlace.name ? [trip.toPlace] : [])).map(function (p) { return Object.assign({}, p); });
+    state.toPlace = state.toPlaces[0] || null;
     $('#fFromSearch').value = '';
     $('#fromResults').innerHTML = '';
     $('#toResults').innerHTML = '';
-    $('#fTo').value = state.toPlace ? (state.toPlace.name || '') : '';
-    renderFromList();
+    $('#fTo').value = '';
+    renderFromList(); renderToList();
     $('#fPrice').value = trip && trip.price != null ? trip.price : '';
     $('#results').innerHTML = '';
     pickAutoDone = false;
@@ -1065,7 +1094,7 @@ function buildXlsx(trips){
     }
     var body = {
       date: $('#fDate').value, time: normTime($('#fTime').value), returnTime: normTime($('#fReturnTime').value), type: state.type,
-      hotel: state.type === 'أوفر داي' ? ((state.toPlace && state.toPlace.name) ? state.toPlace.name : '') : $('#fHotel').value.trim(),
+      hotel: state.type === 'أوفر داي' ? state.toPlaces.map(function (p) { return p.name; }).join(' + ') : $('#fHotel').value.trim(),
       addr: state.hotel ? state.hotel.addr : '',
       lat: state.hotel && state.hotel.lat != null ? state.hotel.lat : null,
       lon: state.hotel && state.hotel.lon != null ? state.hotel.lon : null,
@@ -1080,7 +1109,8 @@ function buildXlsx(trips){
       driver: String(state.driverPhone == null ? $('#fDriver').value : state.driverPhone).trim(),
       pickup: state.fromPlaces.map(function (p) { return p.name; }).join(' + '),
       fromPlaces: state.fromPlaces.map(function (p) { return { name: p.name, lat: p.lat, lon: p.lon }; }),
-      toPlace: state.toPlace ? { name: state.toPlace.name || '', lat: state.toPlace.lat, lon: state.toPlace.lon } : null,
+      toPlaces: state.toPlaces.map(function (p) { return { name: p.name, lat: p.lat, lon: p.lon }; }),
+      toPlace: state.toPlaces[0] ? { name: state.toPlaces[0].name, lat: state.toPlaces[0].lat, lon: state.toPlaces[0].lon } : null,
       price: $('#fPrice').value === '' ? null : Number($('#fPrice').value)
     };
     var missing = [];
@@ -1112,7 +1142,9 @@ function buildXlsx(trips){
     if (t.type !== 'أوفر داي') row('المنطقة', esc(ZONE_LABEL[t.zone] || t.zone || '—'));
     var fromNames = (t.fromPlaces || []).map(function (p) { return p.name; }).filter(Boolean);
     if (fromNames.length || t.pickup) row('من', esc(fromNames.length ? fromNames.join(' + ') : t.pickup));
-    if (t.toPlace && t.toPlace.name) row('إلى', esc(t.toPlace.name));
+    var toNames = (t.toPlaces || []).map(function (p) { return p.name; }).filter(Boolean);
+    if (!toNames.length && t.toPlace && t.toPlace.name) toNames = [t.toPlace.name];
+    if (toNames.length) row('إلى', esc(toNames.join(' + ')));
     row('نوع العربية', esc(t.vehicle || '—'));
     row('عدد الفردات', Number(t.legs) === 2 ? 'فردتان' : 'فردة');
     row('اسم السواق', esc(t.driverName || '—'));
@@ -1578,6 +1610,12 @@ function buildXlsx(trips){
     $('#fHotel').addEventListener('input', onHotelInput);
     $('#fFromSearch').addEventListener('input', onFromInput);
     $('#fTo').addEventListener('input', onToInput);
+    $('#fTo').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      var q = $('#fTo').value.trim();
+      if (q) addToPlace({ name: q, lat: null, lon: null });
+    });
     bindTimeField('#fTime');
     bindTimeField('#fReturnTime');
     $('#segType').addEventListener('click', function (e) {

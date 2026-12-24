@@ -220,7 +220,8 @@ api['POST /api/trips'] = async (req, res, user) => {
     driver: b.driver || '',
     pickup: b.pickup || '',
     fromPlaces: normPlaces(b.fromPlaces),
-    toPlace: normPlace(b.toPlace),
+    toPlaces: normPlaces(b.toPlaces && b.toPlaces.length ? b.toPlaces : (b.toPlace ? [b.toPlace] : [])),
+    toPlace: normPlace(b.toPlace) || normPlaces(b.toPlaces)[0] || null,
     status: 'active',
     price: user.role === 'owner' ? (b.price != null && b.price !== '' ? Number(b.price) : null) : null,
     collectAmount: b.collectAmount != null && b.collectAmount !== '' ? Number(b.collectAmount) : null,
@@ -269,9 +270,13 @@ api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
       const v = normPlaces(b.fromPlaces);
       if (JSON.stringify(v) !== JSON.stringify(t.fromPlaces || [])) { t.fromPlaces = v; fields.push('من'); }
     }
-    if ('toPlace' in b) {
-      const v = normPlace(b.toPlace);
-      if (JSON.stringify(v) !== JSON.stringify(t.toPlace || null)) { t.toPlace = v; fields.push('إلى'); }
+    if ('toPlaces' in b || 'toPlace' in b) {
+      const list = normPlaces(('toPlaces' in b) ? b.toPlaces : (b.toPlace ? [b.toPlace] : []));
+      if (JSON.stringify(list) !== JSON.stringify(t.toPlaces || [])) {
+        t.toPlaces = list;
+        t.toPlace = list[0] || null;            /* kept so older views keep working */
+        fields.push('إلى');
+      }
     }
     Object.keys(LABELS).forEach((k) => {
       if (k === 'price') return;
