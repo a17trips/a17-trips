@@ -388,7 +388,7 @@ function buildXlsx(trips){
 
 
   /* ---------- state ---------- */
-  var state = { rangeStart: new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), older: 0, trips: [], alerts: [], me: null, moneyVisible: false, hotel: null, sug: null, zone: null, zoneTouched: false, type: null, legs: null, vehicle: null, editId: null, priceOnly: false };
+  var state = { month: new Date().toISOString().slice(0, 7), rangeStart: new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), older: 0, trips: [], alerts: [], me: null, moneyVisible: false, hotel: null, sug: null, zone: null, zoneTouched: false, type: null, legs: null, vehicle: null, editId: null, priceOnly: false };
   var map = null, pin = null, line = null, hurgPin = null;
   var GEO_KEY = 'a17_geo_cache', PIN_KEY = 'a17_pin', SEEN_KEY = 'a17_alerts_seen';
 
@@ -428,6 +428,7 @@ function buildXlsx(trips){
     $('#btnExport').hidden = me.role !== 'owner';
     $('#btnExportTop').hidden = me.role !== 'owner';
     $('#btnAlerts').hidden = !(me.role === 'owner' || me.role === 'ahmed');
+    var nm = $('#navMonth'); if (nm) nm.hidden = !(me.role === 'owner' || me.role === 'ahmed');
     var topSub = $('#topSub');
     if (topSub) topSub.textContent = me.role === 'ops' ? 'التشغيلات — إدخال الرحلات'
       : (me.role === 'ahmed' ? 'التشغيلات — عرض'
@@ -440,7 +441,7 @@ function buildXlsx(trips){
     var err = $('#loginErr');
     err.classList.remove('show');
     api('POST', '/login', { email: email, password: pass }).then(function (j) {
-      state.me = j.me; hideLogin(); renderIdentity(); return refresh();
+      state.me = j.me; accUnlocked = false; hideLogin(); renderIdentity(); switchPage('ops'); return refresh();
     }).catch(function (e) {
       err.textContent = e.message === 'auth' ? 'الإيميل أو الباسورد غلط' : (e.message || 'مش قادر أدخل');
       err.classList.add('show');
@@ -448,13 +449,14 @@ function buildXlsx(trips){
   }
   function doLogout() {
     api('POST', '/logout').catch(function () {}).then(function () {
-      state.me = null; state.trips = []; state.alerts = [];
+      state.me = null; state.trips = []; state.alerts = []; alertsPrimed = false; stopAlertWatch(); accUnlocked = false; closeSheet('#sheetDay');
       closeSheet('#sheetAlerts'); showLogin();
       $('#loginPass').value = '';
     });
   }
 
   /* ---------- data ---------- */
+  var alertsPrimed = false;
   function refresh() {
     return Promise.all([
       api('GET', '/trips?from=' + state.rangeStart + '&to=' + todayISO()),
@@ -464,8 +466,12 @@ function buildXlsx(trips){
       state.older = r[0].older || 0;
       state.moneyVisible = !!r[0].moneyVisible;
       state.alerts = r[1].alerts || [];
+      checkNewAlerts(state.alerts, !alertsPrimed);
+      alertsPrimed = true;
+      startAlertWatch();
       renderIdentity();
       renderList(); renderAcc(); renderAlertBadge();
+      if (state.moneyVisible && !$('#pageMonth').hidden) renderMonth();
     });
   }
 
@@ -678,6 +684,39 @@ function buildXlsx(trips){
     var picked = $('#picked'); if (picked) picked.classList.toggle('show', !isOver && !!(state.hotel && state.hotel.lat != null));
     if (isOver) { state.sug = null; state.zone = null; }
   }
+  /* ---------- contact picker (driver phone) ---------- */
+  /* Android Chrome only, and only over https/localhost. Everywhere else the
+     field stays a normal typed input: the button stays hidden and nothing runs. */
+  function contactsSupported() {
+    return !!(navigator.contacts && typeof navigator.contacts.select === 'function');
+  }
+  var pickBusy = false, pickAutoDone = false;
+  function normPhone(v) {
+    var s = String(v || '').replace(/[^\d+]/g, '');
+    if (/^\+20\d{10}$/.test(s)) s = '0' + s.slice(3);   /* +20 100 123 4567 -> 01001234567 */
+    return s;
+  }
+  function pickDriverContact() {
+    if (!contactsSupported() || pickBusy) return;
+    pickBusy = true;
+    navigator.contacts.select(['tel', 'name'], { multiple: false }).then(function (list) {
+      pickBusy = false;
+      if (!list || !list.length) return;                 /* she closed it: nothing changes */
+      var c = list[0] || {};
+      var tel = (c.tel && c.tel[0]) || '';
+      var nm = (c.name && c.name[0]) || '';
+      if (tel) {
+        var f = $('#fDriver');
+        f.value = normPhone(tel);
+        f.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (nm) {
+        var n = $('#fDriverName');
+        if (n && !n.value.trim()) { n.value = nm; n.dispatchEvent(new Event('input', { bubbles: true })); }
+      }
+    }).catch(function () { pickBusy = false; });          /* refused or unsupported: stay a plain input */
+  }
+
   function openForm(trip, opts) {
     state.priceOnly = !!(opts && opts.priceOnly);
     state.editId = trip ? trip.id : null;
@@ -698,6 +737,7 @@ function buildXlsx(trips){
     $('#fPickup').value = trip ? (trip.pickup || '') : '';
     $('#fPrice').value = trip && trip.price != null ? trip.price : '';
     $('#results').innerHTML = '';
+    pickAutoDone = false;
     renderType(); renderLegs(); renderVehicleChips();
     applyTypeMode();
     var isDriverRole = state.me && state.me.role === 'driver';
@@ -844,6 +884,79 @@ function buildXlsx(trips){
   }
 
   /* ---------- alerts ---------- */
+  /* ---------- alert sound + vibration ---------- */
+  /* Browsers block audio until the page has been touched, so the audio context is
+     created (and unlocked with a silent tick) on the first tap/scroll/key, not on load. */
+  var actx = null, audioUnlocked = false, alertIdsKey = 'a17_alert_ids', alertTimer = null;
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      actx = actx || new AC();
+      if (actx.state === 'suspended') actx.resume();
+      var o = actx.createOscillator(), g = actx.createGain();
+      g.gain.value = 0.0001;
+      o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + 0.02);
+      audioUnlocked = true;
+    } catch (e) {}
+  }
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, unlockAudio, { passive: true });
+  });
+
+  function alertBeep() {
+    try { if (navigator.vibrate) navigator.vibrate([140, 70, 140]); } catch (e) {}
+    try {
+      if (!actx) return;
+      if (actx.state === 'suspended') actx.resume();
+      var t0 = actx.currentTime + 0.02;
+      [880, 1180].forEach(function (f, i) {
+        var o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        var t = t0 + i * 0.18;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.26, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+        o.connect(g); g.connect(actx.destination);
+        o.start(t); o.stop(t + 0.2);
+      });
+    } catch (e) {}
+  }
+
+  function alertKey(a) { return a.id || ((a.at || '') + '|' + (a.tripId || '') + '|' + (a.kind || '')); }
+  function checkNewAlerts(alerts, quiet) {
+    var seen = {};
+    try { (JSON.parse(localStorage.getItem(alertIdsKey) || '[]') || []).forEach(function (k) { seen[k] = 1; }); } catch (e) {}
+    var fresh = (alerts || []).filter(function (a) { return !seen[alertKey(a)]; });
+    (alerts || []).forEach(function (a) { seen[alertKey(a)] = 1; });
+    var ids = Object.keys(seen);
+    if (ids.length > 300) ids = ids.slice(ids.length - 300);
+    try { localStorage.setItem(alertIdsKey, JSON.stringify(ids)); } catch (e) {}
+    if (!quiet && fresh.length) alertBeep();
+    return fresh.length;
+  }
+
+  function canGetAlerts() { return !!(state.me && (state.me.role === 'owner' || state.me.role === 'ahmed')); }
+
+  function pollAlerts() {
+    if (!canGetAlerts() || document.hidden) return Promise.resolve();
+    return api('GET', '/alerts').then(function (j) {
+      state.alerts = j.alerts || [];
+      checkNewAlerts(state.alerts, false);
+      renderAlertBadge();
+      var sheet = $('#sheetAlerts');
+      if (sheet && sheet.classList.contains('open')) renderAlerts();
+    }).catch(function () {});
+  }
+  function startAlertWatch() {
+    if (alertTimer || !canGetAlerts()) return;
+    alertTimer = setInterval(pollAlerts, 45000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) pollAlerts(); });
+  }
+  function stopAlertWatch() { if (alertTimer) { clearInterval(alertTimer); alertTimer = null; } }
+
   function renderAlertBadge() {
     var dot = $('#alertDot'); if (!dot) return;
     var seen = '';
@@ -940,10 +1053,10 @@ function buildXlsx(trips){
     if (pinMode === 'set') {
       if (v.length < 4) { err.textContent = '٤ أرقام على الأقل'; err.classList.add('show'); return; }
       if (v !== $('#pin2').value.trim()) { err.textContent = 'الباسوردين مش زي بعض'; err.classList.add('show'); return; }
-      savePinHash(v); accUnlocked = true; closeSheet('#sheetPin'); renderAccGate(); renderAcc(); toast('الباسورد اتحفظ'); return;
+      savePinHash(v); accUnlocked = true; closeSheet('#sheetPin'); renderAccGate(); renderAcc(); renderMonthGate(); if (!$('#pageMonth').hidden) renderMonth(); toast('الباسورد اتحفظ'); return;
     }
     if (hashPin(v) !== getPinHash()) { err.textContent = 'الباسورد غلط'; err.classList.add('show'); $('#pin1').value = ''; return; }
-    accUnlocked = true; closeSheet('#sheetPin'); renderAccGate(); renderAcc(); toast('اتفتحت');
+    accUnlocked = true; closeSheet('#sheetPin'); renderAccGate(); renderAcc(); renderMonthGate(); if (!$('#pageMonth').hidden) renderMonth(); toast('اتفتحت');
   }
   function renderAcc() {
     if (!state.moneyVisible) return;
@@ -1004,12 +1117,109 @@ function buildXlsx(trips){
     } catch (e) { toast('التصدير فشل'); }
   }
 
+  /* ---------- month view (owner / ahmed: it carries money) ---------- */
+  function monthLabel(ym) {
+    try {
+      var d = new Date(ym + '-01T12:00:00');
+      return d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' });
+    } catch (e) { return ym; }
+  }
+  function monthShift(n) {
+    var p = state.month.split('-');
+    var d = new Date(Number(p[0]), Number(p[1]) - 1 + n, 1);
+    state.month = d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1);
+    renderMonth();
+  }
+  function renderMonthGate() {
+    var role = state.me ? state.me.role : '';
+    var lock = $('#monthLock'), body = $('#monthBody'), t = $('#monthLockTitle'), tx = $('#monthLockText'), btn = $('#btnMonthAction');
+    if (!lock || !body) return;
+    if (role !== 'owner' && role !== 'ahmed') { lock.hidden = true; body.hidden = true; return; }
+    if (accUnlocked) { lock.hidden = true; body.hidden = false; return; }
+    lock.hidden = false; body.hidden = true;
+    btn.hidden = false;
+    btn.onclick = function () { openPinSheet(getPinHash() ? 'unlock' : 'set'); };
+    if (!getPinHash()) {
+      t.textContent = 'اعملي باسورد لصفحة الشهر';
+      tx.textContent = 'الصفحة دي فيها الأسعار والإجماليات، فبتتقفل بنفس باسورد الحسابات. حطيه مرة واحدة.';
+      btn.textContent = 'اعملي الباسورد';
+    } else {
+      t.textContent = 'الصفحة مقفولة';
+      tx.textContent = 'ادخلي باسورد الحسابات عشان تشوفي إجمالي الشهر.';
+      btn.textContent = 'افتحي بالباسورد';
+    }
+  }
+  function renderMonth() {
+    if (!state.moneyVisible) return;
+    api('GET', '/month?month=' + encodeURIComponent(state.month)).then(function (d) {
+      $('#monthLabel').textContent = monthLabel(d.month || state.month);
+      $('#monthMoney').textContent = money(d.total);
+      $('#monthDays').textContent = (d.days || []).length;
+      $('#monthTrips').textContent = d.tripsCount || 0;
+      $('#monthUnpriced').textContent = d.unpricedCount || 0;
+      var html = '';
+      (d.days || []).forEach(function (day) {
+        var bits = [];
+        if (day.count) bits.push(day.count + (day.count === 1 ? ' رحلة' : ' رحلات'));
+        if (day.legs) bits.push(day.legs + ' فردة');
+        if (day.unpriced) bits.push(day.unpriced + ' بدون سعر');
+        if (day.cancelled) bits.push(day.cancelled + ' ملغية');
+        html += '<section class="day" style="margin-bottom:8px"><button class="mday" data-day="' + esc(day.date) + '">'
+          + '<div class="day-date"><b>' + esc(fmtDate(day.date)) + '</b><span>' + esc(bits.join(' · ') || '—') + '</span></div>'
+          + '<span class="sum-chip' + (day.total ? ' money' : '') + '"><b>' + money(day.total) + '</b> ج.م</span>'
+          + '<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></span>'
+          + '</button></section>';
+      });
+      if (!html) html = '<div class="empty" style="padding:28px 16px"><h3>الشهر ده لسه فاضي</h3><p>أول ما تدخلي رحلة في الشهر، هتظهر هنا بإجمالي يومها.</p></div>';
+      $('#monthList').innerHTML = html;
+      $$('#monthList .mday').forEach(function (b) { b.onclick = function () { openDaySheet(b.dataset.day); }; });
+    }).catch(function (e) { toast(e.message || 'مش قادر أجيب الشهر'); });
+  }
+  function openDaySheet(date) {
+    $('#dayTitle').textContent = fmtDate(date);
+    $('#dayList').innerHTML = '<p class="hint" style="text-align:center;margin:18px 0">بيحمّل…</p>';
+    $('#dayFoot').hidden = true;
+    openSheet('#sheetDay');
+    api('GET', '/trips?from=' + encodeURIComponent(date) + '&to=' + encodeURIComponent(date)).then(function (r) {
+      var list = (r.trips || []).slice().sort(function (a, b) { return (a.time || '').localeCompare(b.time || ''); });
+      var total = 0, unpriced = 0;
+      var html = '';
+      list.forEach(function (t) {
+        var cn = t.status === 'cancelled';
+        if (!cn && t.price != null) total += Number(t.price) || 0;
+        if (!cn && t.price == null) unpriced++;
+        html += '<section class="day" style="margin-bottom:8px"><button class="trip' + (cn ? ' cancelled' : '') + '" data-tripid="' + esc(t.id) + '">'
+          + '<div class="t-time"><b>' + esc(t.time || '--:--') + '</b><span>' + esc(t.vehicle || '') + '</span></div>'
+          + '<div class="t-main"><p class="t-hotel">' + esc(t.hotel || '—') + '</p>'
+          + '<div class="t-meta">' + typeTag(t.type) + '<span class="tag legs">' + (Number(t.legs) === 2 ? 'فردتان' : 'فردة') + '</span>'
+          + (t.zone ? '<span class="tag">' + esc(ZONE_LABEL[t.zone] || t.zone) + '</span>' : '')
+          + (cn ? '<span class="tag warn" style="background:#fde8e8;border-color:#fbc9c9;color:#b91c1c">ملغية</span>' : '') + '</div>'
+          + '<div class="t-sub">' + (t.driverName ? '<i>' + esc(t.driverName) + '</i>' : '') + (t.driver ? '<i>' + esc(t.driver) + '</i>' : '') + '</div></div>'
+          + '<div class="t-price"><b>' + (t.price == null ? '—' : money(t.price)) + '</b><span>' + (t.price == null ? 'بدون سعر' : 'ج.م') + '</span></div>'
+          + '</button></section>';
+      });
+      $('#dayList').innerHTML = html || '<p class="hint" style="text-align:center;margin:18px 0">مفيش رحلات في اليوم ده.</p>';
+      $('#dayTotal').textContent = money(total);
+      $('#dayFoot').hidden = !list.length;
+      $('#dayFoot').querySelector('span').textContent = unpriced
+        ? 'إجمالي اليوم (' + unpriced + ' رحلة بدون سعر مش محسوبة)'
+        : 'إجمالي اليوم';
+      $$('#dayList .trip').forEach(function (b) { b.onclick = function () { closeSheet('#sheetDay'); openDetail(b.dataset.tripid); }; });
+    }).catch(function () {
+      $('#dayList').innerHTML = '<p class="hint" style="text-align:center;margin:18px 0">مش قادر أجيب رحلات اليوم ده.</p>';
+    });
+  }
+
   /* ---------- pages ---------- */
   function switchPage(p) {
+    var role = state.me ? state.me.role : '';
+    if (p === 'month' && role !== 'owner' && role !== 'ahmed') p = 'ops';
     $('#pageOps').hidden = p !== 'ops';
     $('#pageAcc').hidden = p !== 'acc';
+    var pm = $('#pageMonth'); if (pm) pm.hidden = p !== 'month';
     $$('.nav-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.page === p); });
     if (p === 'acc') { renderAccGate(); if (accUnlocked) renderAcc(); }
+    if (p === 'month') { renderMonthGate(); if (accUnlocked) renderMonth(); }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -1023,6 +1233,16 @@ function buildXlsx(trips){
     $('#btnExport').onclick = exportXlsx;
     $('#btnExportTop').onclick = exportXlsx;
     $('#btnSave').onclick = saveForm;
+    if (contactsSupported()) {
+      var pickBtn = $('#btnPickContact');
+      if (pickBtn) { pickBtn.hidden = false; pickBtn.onclick = function (e) { e.preventDefault(); e.stopPropagation(); pickDriverContact(); }; }
+      var phoneFld = $('#fDriver');
+      if (phoneFld) phoneFld.addEventListener('click', function () {
+        if (pickAutoDone || phoneFld.value.trim() || phoneFld.disabled) return;
+        pickAutoDone = true;
+        pickDriverContact();
+      });
+    }
     $('#q').addEventListener('input', renderList);
     $('#fHotel').addEventListener('input', onHotelInput);
     $('#segType').addEventListener('click', function (e) {
@@ -1066,6 +1286,8 @@ function buildXlsx(trips){
       };
       rd.readAsText(f);
     };
+    $('#monthPrev').onclick = function () { monthShift(-1); };
+    $('#monthNext').onclick = function () { monthShift(1); };
     $('#btnLockAcc').onclick = function () { accUnlocked = false; renderAccGate(); switchPage('ops'); toast('الصفحة اتقفلت'); };
     $('#fDate').value = todayISO();
   }
@@ -1078,5 +1300,11 @@ function buildXlsx(trips){
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var d = e.data || {};
+      if (d.type !== 'a17-alert') return;
+      alertBeep();
+      pollAlerts();
+    });
   }
 })();

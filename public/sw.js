@@ -6,13 +6,20 @@ self.addEventListener('push', (event) => {
   try { data = event.data ? event.data.json() : {}; } catch (e) {}
   const title = data.title || 'تنبيه رحلة';
   const body = data.body || '';
-  event.waitUntil(self.registration.showNotification(title, {
-    body,
-    dir: 'rtl',
-    lang: 'ar',
-    tag: data.tripId || 'a17',
-    data
-  }));
+  event.waitUntil((async () => {
+    await self.registration.showNotification(title, {
+      body,
+      dir: 'rtl',
+      lang: 'ar',
+      tag: data.tripId || 'a17',
+      data
+    });
+    /* if the app is open somewhere, let it ring/vibrate too */
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of list) {
+      try { c.postMessage({ type: 'a17-alert', data }); } catch (e) {}
+    }
+  })());
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

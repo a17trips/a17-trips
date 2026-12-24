@@ -328,6 +328,28 @@ api['GET /api/accounts'] = async (req, res, user, params, query) => {
   });
 };
 
+api['GET /api/month'] = async (req, res, user, params, query) => {
+  /* per-day totals for one month: aggregates only, so a whole month never has to be
+     shipped to the phone. Day details are loaded on tap from /api/trips?from=D&to=D */
+  if (!MONEY_VISIBLE[user.role]) return json(res, 403, { error: 'مش لك' });
+  const month = (query.month || new Date().toISOString().slice(0, 7)).slice(0, 7);
+  const inMonth = DATA.trips.filter((t) => (t.date || '').slice(0, 7) === month);
+  const days = {};
+  let total = 0, pricedCount = 0, unpricedCount = 0, cancelledCount = 0, tripsCount = 0, legs = 0;
+  for (const t of inMonth) {
+    const d = (days[t.date] = days[t.date] || { date: t.date, total: 0, count: 0, priced: 0, unpriced: 0, cancelled: 0, legs: 0 });
+    if (t.status === 'cancelled') { d.cancelled++; cancelledCount++; continue; }
+    const lg = Number(t.legs) || 0;
+    d.count++; d.legs += lg; tripsCount++; legs += lg;
+    if (t.price != null) { const p = Number(t.price) || 0; d.total += p; d.priced++; total += p; pricedCount++; }
+    else { d.unpriced++; unpricedCount++; }
+  }
+  json(res, 200, {
+    month, total, tripsCount, legs, pricedCount, unpricedCount, cancelledCount,
+    days: Object.keys(days).sort().reverse().map((k) => days[k]),
+  });
+};
+
 api['GET /api/push/key'] = async (req, res, user) => {
   const v = ensureVapid();
   json(res, 200, { key: v ? v.publicKey : null });

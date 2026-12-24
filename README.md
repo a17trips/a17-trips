@@ -28,6 +28,17 @@ The ALAMID Travel Egypt logo (horizontal, white, transparent PNG) is part of the
 
 The file is `public/logo.png` (816x282). Replace that one file to change the logo everywhere; nothing else needs editing.
 
+## Month view
+
+A third tab, **الشهر**, next to الحسابات — visible to her and to Ahmed only, and locked behind the same passcode as the accounts page (it carries prices).
+
+- Top: the month total in full with separators, the number of days that have trips, the trip count and how many still have no price.
+- One line per day of the month, newest first, with that day's total and a short count (trips · legs · unpriced · cancelled).
+- Tap a day: a sheet with that day's trips — time, hotel, type, zone, vehicle, legs, driver name and number, and the price in full — plus the day total at the bottom. Tapping a trip opens its details, where she can set the price; the day and month totals update straight away.
+- «الشهر اللي فات» / «الشهر اللي جاي» move between months.
+- Cancelled trips appear in the day's line but are excluded from the day total, the month total and the counts.
+- Volume: the month list is aggregates only (`/api/month`), a few kilobytes for a whole month; a day's trips are loaded only when the day is tapped, so the phone never pulls a whole month of trips.
+
 ## Run it locally
 
 ```bash
@@ -72,12 +83,28 @@ All hosting accounts are opened **in the company's name, ALAMID Travel Egypt** �
 
 `render.yaml` is included so the Render service can be created from the blueprint instead of clicking through the form.
 
+## Driver phone from the phone's contacts
+
+Next to «رقم السواق» there is a small contacts button, and the first tap on an empty phone field opens the same picker. She picks a contact and the number fills in; the name fills «اسم السواق» too when the contact has one and that field is still empty.
+
+- Uses the browser's Contact Picker API (`navigator.contacts.select`), so it exists **only on Android Chrome** (and only over HTTPS or on localhost). On iPhone and on desktop the button stays hidden and the field is a plain typed input — no error, nothing dead.
+- Contacts permission is asked only on that tap, never when the page loads.
+- If she closes the picker or refuses, nothing happens and she types the number as before.
+- Egyptian numbers saved in international form are converted to the local form on the way in (`+20 100 123 4567` → `01001234567`); anything else is kept as-is with spaces and dashes removed.
+
 ## Notifications
 
 - Web Push (VAPID). Keys are generated on first boot and stored in the database.
 - Each phone opts in once with the «شغّل الإشعارات على الموبايل ده» button (inside the alerts sheet). iOS requires the site to be added to the home screen first, iOS 16.4+.
 - Ahmed gets an alert when a trip is marked as departed and when a trip is cancelled, with hotel, time, vehicle, legs, trip type, zone and the driver's number.
 - Nothing is simulated: if the phone has not opted in, no notification appears; the in-app bell still shows the alert.
+
+### Sound while the app is open
+
+- When the app is open, a new alert (departure or cancellation) rings a short two-tone sound and vibrates the phone once. The app checks for new alerts every 45 seconds while it is visible, and immediately when a push arrives.
+- Browsers do not allow sound before the page has been touched, so the sound unlocks on the first tap anywhere in the app. If she opens the app and never touches it, the alert still appears in the bell but stays silent.
+- Old alerts do not ring again after a reload; only genuinely new ones do.
+- Vibration is Android-only (iPhones have no web vibration). With the app closed, the notification uses the phone's own notification sound — a web app cannot set a custom one there.
 
 ## Moving her existing trips over
 
