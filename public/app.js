@@ -795,7 +795,17 @@ function buildXlsx(trips){
       $('#fDriverName').disabled = false; $('#fDriverName').classList.remove('locked');
       $('#fDriver').disabled = false; $('#fDriver').classList.remove('locked');
       $('#formTitle').textContent = 'بيانات السواق';
-      $('#btnSave').textContent = 'حفظ';
+      $('#btnSave').textContent = 'حفظ اسم ورقم السواق';
+    }
+    var note = $('#formNote');
+    if (note) {
+      if (isDriverRole) {
+        note.hidden = false;
+        note.textContent = 'بتعدّل اسم ورقم السواق بس. باقي بيانات الرحلة مقفولة ومش بتتغير من هنا.';
+      } else {
+        note.hidden = true;
+        note.textContent = '';
+      }
     }
     var priceFld = $('#fPrice') ? $('#fPrice').closest('.fld') : null;
     var priceCard = priceFld ? priceFld.closest('.card') : null;
@@ -820,6 +830,18 @@ function buildXlsx(trips){
   }
 
   function saveForm() {
+    /* the driver-details role saves exactly two fields and nothing else */
+    if (state.me && state.me.role === 'driver') {
+      if (!state.editId) { toast('مش مسموح'); return; }
+      api('PATCH', '/trips/' + state.editId, {
+        driverName: $('#fDriverName').value.trim(),
+        driver: $('#fDriver').value.trim()
+      }).then(function () {
+        closeSheet('#sheetForm'); state.editId = null;
+        return refresh();
+      }).then(function () { toast('اتحفظ'); }).catch(function (e) { toast(e.message); });
+      return;
+    }
     if (state.priceOnly) {
       var p = $('#fPrice').value === '' ? null : Number($('#fPrice').value);
       api('PATCH', '/trips/' + state.editId, { price: p }).then(function () {
