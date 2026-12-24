@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 
 const FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
-const EMPTY = { users: [], trips: [], alerts: [], subs: [], vapid: null };
+const EMPTY = { users: [], trips: [], alerts: [], subs: [], vapid: null, sessions: {} };
 
 let pool = null;
 if (process.env.DATABASE_URL) {

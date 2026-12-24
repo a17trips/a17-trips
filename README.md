@@ -85,6 +85,13 @@ node add-user.js drv1@a17.local "أوبريشن عم أحمد" driver
 
 Amounts are always printed in full with thousands separators (e.g. 512,340 ج.م), never abbreviated or rounded.
 
+## Sessions
+
+- A login creates a random session id, stored **in the database** (`sessions` in the stored document) with a 30-day expiry. The cookie carries the id plus an HMAC-SHA256 signature of it, so a tampered cookie is rejected.
+- The cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age=30 days`, and `Secure` whenever the request arrives over HTTPS (Render) — plain http on localhost still works.
+- Because the session lives in the database, a free-instance spin-down or a redeploy no longer signs anyone out: the team stays logged in until the session expires or they log out.
+- Logging out deletes the stored session. Expired sessions are pruned on each new login.
+
 ## Storage
 
 - no `DATABASE_URL` → everything is kept in `data.json` next to the code (fine locally or on a server with a disk).

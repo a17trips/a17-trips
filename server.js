@@ -33,19 +33,52 @@ function checkPassword(pw, stored) {
     return crypto.timingSafeEqual(Buffer.from(h, 'hex'), Buffer.from(calc, 'hex'));
   } catch (e) { return false; }
 }
-const SESSIONS = new Map(); // token -> {userId, exp}
+/* Sessions live in the stored document (the same row in Postgres / data.json), so a
+   spin-down or a redeploy does not sign anyone out. The cookie carries the session
+   id plus an HMAC signature of it. */
 const SESSION_DAYS = 30;
 
+function sessionSecret() {
+  if (!DATA.sessionSecret) {
+    DATA.sessionSecret = crypto.randomBytes(32).toString('hex');
+    saveData();
+  }
+  return DATA.sessionSecret;
+}
+function signToken(token) {
+  return crypto.createHmac('sha256', sessionSecret()).update(token).digest('base64url');
+}
+function pruneSessions() {
+  const now = Date.now();
+  const all = DATA.sessions || (DATA.sessions = {});
+  Object.keys(all).forEach((k) => { if (!all[k] || all[k].exp < now) delete all[k]; });
+}
 function newSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  SESSIONS.set(token, { userId, exp: Date.now() + SESSION_DAYS * 864e5 });
+  DATA.sessions = DATA.sessions || {};
+  pruneSessions();
+  DATA.sessions[token] = { userId, exp: Date.now() + SESSION_DAYS * 864e5, at: nowISO() };
+  saveData();
+  return token + '.' + signToken(token);
+}
+function readSessionId(cookie) {
+  if (!cookie) return null;
+  const i = cookie.lastIndexOf('.');
+  if (i < 0) return null;
+  const token = cookie.slice(0, i), sig = cookie.slice(i + 1);
+  const want = signToken(token);
+  if (sig.length !== want.length) return null;
+  try {
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return null;
+  } catch (e) { return null; }
   return token;
 }
 function sessionUser(req) {
-  const c = parseCookies(req)['sid'];
-  if (!c) return null;
-  const s = SESSIONS.get(c);
-  if (!s || s.exp < Date.now()) { SESSIONS.delete(c); return null; }
+  const token = readSessionId(parseCookies(req)['sid']);
+  if (!token) return null;
+  const s = (DATA.sessions || {})[token];
+  if (!s) return null;
+  if (s.exp < Date.now()) { delete DATA.sessions[token]; saveData(); return null; }
   return DATA.users.find((u) => u.id === s.userId) || null;
 }
 function parseCookies(req) {
@@ -174,13 +207,14 @@ api['POST /api/login'] = async (req, res) => {
   }
   if (!user || !checkPassword(b.password || '', user.pass)) return json(res, 401, { error: 'بيانات الدخول غلط' });
   const token = newSession(user.id);
+  const secure = (req.socket && req.socket.encrypted) || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' || process.env.SECURE_COOKIE === '1';
   json(res, 200, { ok: true, me: publicUser(user) }, {
-    'Set-Cookie': `sid=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_DAYS * 86400}${process.env.SECURE_COOKIE ? '; Secure' : ''}`,
+    'Set-Cookie': `sid=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`,
   });
 };
 api['POST /api/logout'] = async (req, res) => {
-  const c = parseCookies(req)['sid'];
-  if (c) SESSIONS.delete(c);
+  const token = readSessionId(parseCookies(req)['sid']);
+  if (token && DATA.sessions && DATA.sessions[token]) { delete DATA.sessions[token]; saveData(); }
   json(res, 200, { ok: true }, { 'Set-Cookie': 'sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' });
 };
 function publicUser(u) { return { id: u.id, name: u.name, role: u.role, roleLabel: ROLE_LABEL[u.role] }; }
