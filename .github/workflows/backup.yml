@@ -1,10 +1,13 @@
 name: A17 snapshot
 
-# Free on a public repo. Runs nightly, on every push to main (i.e. right before a deploy),
-# and on demand from the Actions tab ("Run workflow" = take a snapshot now).
+# Free on a public repo. Snapshots three times a day, on every push to main
+# (i.e. right before a deploy), and on demand from the Actions tab
+# ("Run workflow" = take a snapshot now).
 on:
   schedule:
     - cron: '15 0 * * *'   # 02:15 Cairo time (UTC+2), every night
+    - cron: '5 11 * * *'   # 13:05 Cairo time, mid-day
+    - cron: '5 17 * * *'   # 19:05 Cairo time, evening
   push:
     branches: [main]
   workflow_dispatch:

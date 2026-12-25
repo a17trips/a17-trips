@@ -199,8 +199,8 @@ render.yaml        Render blueprint for the free deploy
 
 The whole dataset is one jsonb row, so a backup is a copy of that document.
 
-- **Nightly, automatic**: `.github/workflows/backup.yml` runs every night at 02:15 Cairo time, and also on every push to `main` (that is the snapshot before a deploy). It needs two repository secrets: `A17_DATABASE_URL` and `A17_BACKUP_PASSPHRASE`.
-- **Where the copies live**: GitHub Actions artifacts on this repo, encrypted with AES-256 (PBKDF2, 200k iterations) before upload, kept 30 days (~30 nightly copies). Artifacts are readable by anyone who can read this repository, which is why they are encrypted; the passphrase is in the owner's vault.
+- **Automatic**: `.github/workflows/backup.yml` runs three times a day at 02:15, 13:05 and 19:05 Cairo time, and also on every push to `main` (that is the snapshot before a deploy). It needs two repository secrets: `A17_DATABASE_URL` and `A17_BACKUP_PASSPHRASE`.
+- **Where the copies live**: GitHub Actions artifacts on this repo, encrypted with AES-256 (PBKDF2, 200k iterations) before upload, kept 30 days (about 90 scheduled copies plus one per deploy). Artifacts are readable by anyone who can read this repository, which is why they are encrypted; the passphrase is in the owner's vault.
 - **Before a deploy that changes the stored shape**: Actions -> A17 snapshot -> Run workflow, wait for the green run, then deploy.
 - **Manual snapshot / restore**:
   ```
