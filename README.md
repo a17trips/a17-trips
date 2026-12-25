@@ -194,3 +194,22 @@ render.yaml        Render blueprint for the free deploy
 - The accounts page still holds only the priced-trip ledger (her own lines: تحصيل، مصاريف، خزنة) — she has not defined them.
 - No password reset by email (no mail server on the free tier). Her fix today: `node add-user.js` with the same email fails, so use a new email, or reset the row by hand.
 - No audit of sign-ins.
+
+## Backups (set up Dec 25)
+
+The whole dataset is one jsonb row, so a backup is a copy of that document.
+
+- **Nightly, automatic**: `.github/workflows/backup.yml` runs every night at 02:15 Cairo time, and also on every push to `main` (that is the snapshot before a deploy). It needs two repository secrets: `A17_DATABASE_URL` and `A17_BACKUP_PASSPHRASE`.
+- **Where the copies live**: GitHub Actions artifacts on this repo, encrypted with AES-256 (PBKDF2, 200k iterations) before upload, kept 30 days (~30 nightly copies). Artifacts are readable by anyone who can read this repository, which is why they are encrypted; the passphrase is in the owner's vault.
+- **Before a deploy that changes the stored shape**: Actions -> A17 snapshot -> Run workflow, wait for the green run, then deploy.
+- **Manual snapshot / restore**:
+  ```
+  DATABASE_URL=... node backup.js dump my-snapshot.json
+  DATABASE_URL=... node backup.js restore my-snapshot.json --yes
+  ```
+  `restore` re-reads the row and prints `verified identical=true` only when the document matches the snapshot exactly.
+- **Decrypting an artifact**:
+  ```
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in snapshot.json.enc -out snapshot.json -pass file:passphrase.txt
+  ```
+- **Her own copy**: الحسابات -> «نسخة احتياطية (ملف على الموبايل)» downloads the document as JSON (everything except sign-in sessions).
