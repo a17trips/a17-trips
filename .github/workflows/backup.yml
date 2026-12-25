@@ -1,0 +1,40 @@
+name: A17 snapshot
+
+# Free on a public repo. Runs nightly, on every push to main (i.e. right before a deploy),
+# and on demand from the Actions tab ("Run workflow" = take a snapshot now).
+on:
+  schedule:
+    - cron: '15 0 * * *'   # 02:15 Cairo time (UTC+2), every night
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Dump the database document
+        env:
+          DATABASE_URL: ${{ secrets.A17_DATABASE_URL }}
+        run: node backup.js dump snapshot.json
+      - name: Encrypt the snapshot
+        env:
+          PASS: ${{ secrets.A17_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in snapshot.json -out snapshot.json.enc -pass env:PASS
+          rm -f snapshot.json
+          sha256sum snapshot.json.enc > snapshot.json.enc.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a17-snapshot-${{ github.run_number }}-${{ github.run_id }}
+          path: |
+            snapshot.json.enc
+            snapshot.json.enc.sha256
+          retention-days: 30
