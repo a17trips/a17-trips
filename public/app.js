@@ -13,8 +13,20 @@
   var SOMA = [26.8354, 33.9421];
   var SAFAGA = [26.7633, 33.9384];
 
-  var ZONES = ['داخلي', 'مكادي', 'الجونه', 'سفاجا'];
-  var ZONE_LABEL = { 'داخلي': 'داخلي', 'مكادي': 'مكادي', 'الجونه': 'الجونه', 'سفاجا': 'سفاجا (خارجي)' };
+  var ZONES = ['داخلي', 'مكادي', 'الجونه', 'سهل حشيش', 'سفاجا'];
+  var ZONE_LABEL = { 'داخلي': 'داخلي', 'مكادي': 'مكادي', 'الجونه': 'الجونه', 'سهل حشيش': 'سهل حشيش', 'سفاجا': 'سفاجا (خارجي)' };
+  /* hotels she has already decided by hand, whatever the map says */
+  var HOTEL_ZONE_FIXED = { 'titanicpalace': 'داخلي', 'titanicresort': 'داخلي' };
+  function hotelFixedZone(name) {
+    var k = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!k) return null;
+    if (HOTEL_ZONE_FIXED[k]) return HOTEL_ZONE_FIXED[k];
+    var keys = Object.keys(HOTEL_ZONE_FIXED);
+    for (var i = 0; i < keys.length; i++) {
+      if (k.indexOf(keys[i]) === 0) return HOTEL_ZONE_FIXED[keys[i]];
+    }
+    return null;
+  }
   var VEHICLES = ['كوستر', 'مكروباص', 'ليموزين', 'اتوبيس'];
   var KIND_LABEL = { hotel: 'فندق', resort: 'منتجع', apartments: 'شقق فندقية', guest_house: 'بيت ضيافة', motel: 'موتيل', hostel: 'هوستل', mall: 'مول', cafe: 'كافيه', restaurant: 'مطعم', attraction: 'مكان سياحي', beach: 'بحر', bay: 'بحر', suburb: 'منطقة', town: 'مدينة', village: 'قرية', city: 'مدينة' };
 
@@ -80,13 +92,13 @@ function suggestZone(lat,lon){
   var p=[lat,lon];
   var dG=km(EL_GOUNA,p), dM=km(MAKADI,p), dS=km(SOMA,p), dSf=km(SAFAGA,p), dSH=km(SAHL_HASHEESH,p), dH=km(HURGHADA,p);
   if(dG<=7)  return {zone:'الجونه',conf:'high',reason:'جوه الجونة (على '+nkm(dG)+' كم من مركزها).',near:'الجونة'};
-  if(dM<=9)  return {zone:'مكادي',conf:'high',reason:'جوه مكادي باي (على '+nkm(dM)+' كم من مركزها).',near:'مكادي'};
-  if(dS<=11||dSf<=12||lat<26.90)
+  if(dSH<=4.5) return {zone:'سهل حشيش',conf:'high',reason:'جوه سهل حشيش (على '+nkm(dSH)+' كم من مركزها).',near:'سهل حشيش'};
+  if(dM<=6.5)  return {zone:'مكادي',conf:'high',reason:'جوه مكادي باي (على '+nkm(dM)+' كم من مركزها).',near:'مكادي'};
+  if(dS<=11||dSf<=12||(lat<26.90 && dSf<=45))
              return {zone:'سفاجا',conf:'high',reason:'جنوب سهل حشيش: '+(dS<=dSf?nkm(dS)+' كم من سوما باي':nkm(dSf)+' كم من سفاجا')+'.',near:(dS<=dSf?'سوما باي':'سفاجا')};
-  if(dSH<=9) return {zone:'داخلي',conf:'mid',alt:'مكادي',reason:'سهل حشيش ('+nkm(dSH)+' كم من مركز سهل حشيش) — دي المنطقة اللي بين داخلي ومكادي.',near:'سهل حشيش'};
   if(dH<=20) return {zone:'داخلي',conf:'high',reason:'جوه الغردقة، '+nkm(dH)+' كم من وسط البلد.',near:'الغردقة'};
   if(dH<=27) return {zone:'داخلي',conf:'mid',alt:'مكادي',reason:nkm(dH)+' كم من الغردقة — على الحد، قريبة من سهل حشيش/مكادي.',near:'حد الغردقة'};
-  var best=[['مكادي',dM],['سفاجا',dSf],['الجونه',dG]].sort(function(a,b){return a[1]-b[1];})[0];
+  var best=[['مكادي',dM],['سهل حشيش',dSH],['سفاجا',dSf],['الجونه',dG]].sort(function(a,b){return a[1]-b[1];})[0];
   return {zone:best[0],conf:'low',reason:'بعيدة ('+nkm(dH)+' كم من الغردقة). أقرب منطقة معروفة: '+best[0]+'.',near:best[0]};
 }
 
@@ -617,12 +629,16 @@ function buildXlsx(trips){
       if (orEl) orEl.hidden = true;
       return;
     }
-    var shown = state.zone || (sug ? sug.zone : null);
-    zc.textContent = shown ? ZONE_LABEL[shown] : '—';
+    var shown = state.zone;
+    var sugLabel = sug ? (ZONE_LABEL[sug.zone] || sug.zone) : '';
+    zc.textContent = shown ? ZONE_LABEL[shown] : (sug ? 'مقترح: ' + sugLabel : '—');
     zc.className = 'zc-zone' + (shown ? ' z-' + shown : '');
     card.classList.add('ok');
-    why.textContent = 'المنطقة بتتحسب من مكان الفندق، مش خانة تتكتب.';
-    ev.textContent = 'الدليل: ' + nkm(h.d) + ' كم من وسط الغردقة' + (sug && sug.near ? ' · أقرب منطقة: ' + sug.near : '') + (sug ? ' · ' + sug.reason : '') + (h.manual ? ' · الدبوس محطوط بإيدك' : '');
+    why.textContent = shown
+      ? 'المنطقة بتتحسب من مكان الفندق، مش خانة تتكتب.'
+      : 'الاقتراح مش مؤكد — المنطقة فاضية لحد ما حد يختار.';
+    var confTxt = sug ? (sug.conf === 'high' ? 'ثقة عالية' : (sug.conf === 'mid' ? 'ثقة متوسطة' : 'ثقة ضعيفة')) : '';
+    ev.textContent = 'الدليل: ' + nkm(h.d) + ' كم من وسط الغردقة' + (sug && sug.near ? ' · أقرب منطقة: ' + sug.near : '') + (sug ? ' · ' + sug.reason : '') + (confTxt ? ' · ' + confTxt : '') + (h.manual ? ' · الدبوس محطوط بإيدك' : '');
     var owner = state.me && state.me.role === 'owner';
     act.innerHTML = owner
       ? '<span class="zc-confirmed" style="color:var(--ink2)">انتي بس اللي تقدري تغيّريها</span>'
@@ -701,7 +717,14 @@ function buildXlsx(trips){
     if (!h || h.lat == null) { renderZone(); return; }
     h.d = km(HURGHADA, [h.lat, h.lon]);
     state.sug = suggestZone(h.lat, h.lon);
-    if (!state.zoneTouched) state.zone = state.sug.zone;
+    var fixed = hotelFixedZone(h.name);
+    if (fixed) {
+      state.sug = { zone: fixed, conf: 'high', reason: 'فندق متسجل عند صاحبة الشغل على إنه ' + ZONE_LABEL[fixed] + '.', near: h.name, fixed: true };
+      if (!state.zoneTouched) state.zone = fixed;
+    } else if (!state.zoneTouched) {
+      /* only an unambiguous match fills the field by itself */
+      state.zone = state.sug && state.sug.conf === 'high' ? state.sug.zone : null;
+    }
     $('#pkName').textContent = h.name || '—';
     $('#pkAddr').textContent = h.addr || 'إحداثيات محفوظة';
     $('#pkKm').textContent = 'على ' + nkm(h.d) + ' كم من وسط الغردقة · ' + nkm(km(AIRPORT, [h.lat, h.lon])) + ' كم من المطار';
@@ -778,7 +801,13 @@ function buildXlsx(trips){
       /* the zone only means something inside the local area; القاهره / الاقصر are outside it */
       if (src.d <= 60) {
         state.sug = suggestZone(src.lat, src.lon);
-        if (!state.zoneTouched) state.zone = state.sug ? state.sug.zone : null;
+        var fx = hotelFixedZone(src.name);
+        if (fx) {
+          state.sug = { zone: fx, conf: 'high', reason: 'مكان متسجل عند صاحبة الشغل على إنه ' + ZONE_LABEL[fx] + '.', near: src.name, fixed: true };
+          if (!state.zoneTouched) state.zone = fx;
+        } else if (!state.zoneTouched) {
+          state.zone = state.sug && state.sug.conf === 'high' ? state.sug.zone : null;
+        }
       } else {
         state.sug = null;
         state.zone = null;

@@ -465,23 +465,6 @@ api['GET /api/month'] = async (req, res, user, params, query) => {
   });
 };
 
-api['GET /api/backup'] = async (req, res, user) => {
-  /* her own copy: everything except the sign-in sessions (those can be re-created by signing in) */
-  if (user.role !== 'owner') return json(res, 403, { error: 'مش لك' });
-  const copy = Object.assign({}, DATA);
-  delete copy.sessions;
-  delete copy.sessionSecret;
-  const body = JSON.stringify({ app: 'a17-trips', format: 1, takenAt: nowISO(), doc: copy }, null, 1);
-  const name = 'A17-backup-' + new Date().toISOString().slice(0, 10) + '.json';
-  res.writeHead(200, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Content-Disposition': 'attachment; filename="' + name + '"',
-    'Content-Length': Buffer.byteLength(body),
-    'Cache-Control': 'no-store',
-  });
-  res.end(body);
-};
-
 api['GET /api/push/key'] = async (req, res, user) => {
   const v = ensureVapid();
   json(res, 200, { key: v ? v.publicKey : null });
