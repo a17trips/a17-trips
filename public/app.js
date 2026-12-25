@@ -886,6 +886,23 @@ function buildXlsx(trips){
   function contactsSupported() {
     return !!(navigator.contacts && typeof navigator.contacts.select === 'function');
   }
+  /* diagnostic build tag: it shows in the line under the number field, so a
+     screenshot proves which build the phone is actually running */
+  var PICK_VER = 'v3';
+  function errName(e) { return (e && (e.name || e.message)) ? String(e.name || e.message) : 'unknown'; }
+  function errMsg(e) { return (e && e.message) ? String(e.message).slice(0, 120) : ''; }
+  /* some Android contact stores hand back Arabic-Indic digits */
+  function toAsciiDigits(s) {
+    return String(s == null ? '' : s)
+      .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+      .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); });
+  }
+  function showPickHint(msg) {
+    var h = $('#pickHint');
+    if (!h) return;
+    h.hidden = !msg;
+    h.textContent = msg || '';
+  }
   var pickBusy = false, pickAutoDone = false, pickWatchdog = null;
 
   function firstVal(v) {
@@ -902,9 +919,11 @@ function buildXlsx(trips){
   }
 
   function normPhone(v) {
-    var s = String(v || '').replace(/[^\d+]/g, '');
-    if (/^\+20\d{10}$/.test(s)) s = '0' + s.slice(3);   /* +20 100 123 4567 -> 01001234567 */
-    return s;
+    /* spaces, dashes, brackets, Arabic-Indic digits, and +20 / 0020 / 20 prefixes */
+    var s = toAsciiDigits(v).replace(/[^\d+]/g, '').replace(/\+/g, '');
+    if (/^0020\d{10}$/.test(s)) s = '0' + s.slice(4);        /* 0020 100 123 4567 */
+    else if (/^20\d{10}$/.test(s)) s = '0' + s.slice(2);     /* 20 100 123 4567  */
+    return s;                                                 /* 01001234567      */
   }
 
   /* times are typed and shown as 24-hour HH:MM */
@@ -971,59 +990,77 @@ function buildXlsx(trips){
   }
 
   function pickDriverContact() {
-    /* a locked field cannot take the value, so the picker must not open at all:
-       on the owner's price form everything except the price is locked */
+    /* Chrome on Android only opens the picker when the call happens inside the
+       tap itself: nothing asynchronous, and no DOM work, runs before it */
     var fld = $('#fDriver');
-    if (fld && fld.disabled) return;
-    if (!contactsSupported() || pickBusy) return;
+    if (fld && fld.disabled) return;          /* a locked field cannot take the value */
+    if (pickBusy) return;
+
+    var api = navigator.contacts;
+    var hasApi = !!api, fnType = api ? typeof api.select : 'none';
+    if (!hasApi || fnType !== 'function') {
+      setPickDiag(PICK_VER + ' · contacts: ' + (hasApi ? 'yes' : 'no') + ' · select: ' + fnType + ' · secure: ' + (window.isSecureContext ? 'yes' : 'no'));
+      showPickHint('الاختيار من جهات الاتصال مش متاح على المتصفح ده — اكتبي الرقم بإيدك.');
+      return;
+    }
+
     pickBusy = true;
-    /* if the picker never settles (seen on some Android builds), the button must
-       not stay dead: after 90s the next tap is allowed again */
-    pickWatchdog = setTimeout(endPick, 90000);
-    /* a trace before the sheet opens, so a picker that never comes back still
-       leaves something in the diagnostic line instead of an empty space */
-    setPickDiag('opened…');
+    pickWatchdog = setTimeout(endPick, 60000);
 
     var pending;
     try {
-      pending = navigator.contacts.select(['tel', 'name'], { multiple: false });
+      pending = api.select(['name', 'tel'], { multiple: false });
     } catch (e) {
       endPick();
-      setPickDiag('picked: threw ' + ((e && (e.name || e.message)) || 'unknown'));
+      setPickDiag(PICK_VER + ' · threw ' + errName(e) + ': ' + errMsg(e));
+      showPickHint('المتصفح رفض يفتح جهات الاتصال — اكتبي الرقم بإيدك.');
+      return;
+    }
+    setPickDiag(PICK_VER + ' · opened, waiting for the sheet…');
+    if (!pending || typeof pending.then !== 'function') {
+      endPick();
+      setPickDiag(PICK_VER + ' · select returned ' + (typeof pending) + ', not a promise');
       return;
     }
 
     pending.then(function (list) {
       endPick();
-      if (!list || !list.length) { setPickDiag('picked: no result'); return; }   /* she closed it: nothing changes */
+      showPickHint('');
+      var n = (list && list.length) ? list.length : 0;
+      if (!n) { setPickDiag(PICK_VER + ' · 0 back (closed, or nothing picked)'); return; }
       var c = list[0] || {};
       var tel = firstVal(c.tel);
       var nm = firstVal(c.name);
-      var raw = '';
-      try { raw = JSON.stringify(c); } catch (e) { raw = String(c); }
-      if (raw && raw.length > 140) raw = raw.slice(0, 140) + '…';
-      setPickDiag('picked · tel: ' + (tel || '—') + ' · name: ' + (nm || '—') + (!tel && !nm ? ' · raw: ' + (raw || 'empty') : ''));
-      if (!tel && !nm) {
-        /* nothing usable came back: say so instead of doing nothing silently */
+      var telArr = Object.prototype.toString.call(c.tel) === '[object Array]' ? c.tel : (c.tel == null ? [] : [c.tel]);
+      var rawFirst = '';
+      try {
+        rawFirst = telArr.length ? (typeof telArr[0] === 'object' ? JSON.stringify(telArr[0]) : String(telArr[0])) : '';
+      } catch (e) { rawFirst = ''; }
+      if (!tel) {
         try { localStorage.setItem('a17_last_pick', JSON.stringify(c).slice(0, 500)); } catch (e) {}
-        toast('جهة الاتصال دي مفيهاش رقم متسجل');
+        setPickDiag(PICK_VER + ' · ' + n + ' back · tel[0] · name: ' + (nm || '—') + ' · no number on this contact');
+        if (nm) { state.driverName = nm; applyDriverFields(); }
+        showPickHint('جهة الاتصال دي مفيهاش رقم متسجل — اكتبي الرقم بإيدك.');
         return;
       }
+      var digits = normPhone(tel);
       /* the form keeps its own copy of these two values, so a re-render can never
          wipe what the picker returned: write the state, then render from it */
-      if (tel) state.driverPhone = normPhone(tel);
+      if (digits) state.driverPhone = digits;
       if (nm && !String(state.driverName || '').trim()) state.driverName = nm;
       applyDriverFields();
       setTimeout(applyDriverFields, 300);
-      var wrotePhone = tel ? true : false;
-      if (tel && $('#fDriver') && $('#fDriver').disabled) { wrotePhone = false; toast('خانة الرقم مقفولة، اكتبي الرقم بإيدك'); }
+      var el = $('#fDriver');
+      var wrote = !!(el && !el.disabled && el.value === digits);
+      setPickDiag(PICK_VER + ' · ' + n + ' back · tel[' + telArr.length + ']: ' + (rawFirst || '—')
+        + ' · name: ' + (nm || '—') + ' · wrote: ' + (wrote ? digits : 'no'));
+      if (!digits) showPickHint('الرقم اللي في جهة الاتصال مش مقروء — اكتبي الرقم بإيدك.');
+      else if (!wrote) showPickHint('الرقم اتقرأ بس الخانة مش بتقبل كتابة — اكتبيه بإيدك.');
     }).catch(function (err) {
       endPick();
-      setPickDiag('picked: error ' + ((err && (err.name || err.message)) ? (err.name || err.message) : 'unknown'));
-      /* refused / cancelled / unsupported: the field stays a normal input */
-      if (err && err.name && err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
-        try { localStorage.setItem('a17_pick_error', (err.name || '') + ': ' + (err.message || '')); } catch (e) {}
-      }
+      setPickDiag(PICK_VER + ' · error ' + errName(err) + (errMsg(err) ? ': ' + errMsg(err) : ''));
+      try { localStorage.setItem('a17_pick_error', errName(err) + ': ' + errMsg(err)); } catch (e) {}
+      if (errName(err) !== 'AbortError') showPickHint('جهات الاتصال مقفولة أو مش متاحة — اكتبي الرقم بإيدك.');
     });
   }
 
@@ -1050,6 +1087,7 @@ function buildXlsx(trips){
     state.driverName = trip ? (trip.driverName || '') : '';
     applyDriverFields();
     setPickDiag('');
+    showPickHint('');
     $('#fReturnTime').value = trip ? (trip.returnTime || '') : '';
     state.fromPlaces = (trip && trip.fromPlaces ? trip.fromPlaces : []).slice();
     state.toPlaces = (trip && trip.toPlaces && trip.toPlaces.length ? trip.toPlaces
@@ -1074,6 +1112,12 @@ function buildXlsx(trips){
       if (pbDrv) { pbDrv.hidden = !contactsSupported(); pbDrv.disabled = false; }
       $('#formTitle').textContent = 'بيانات السواق';
       $('#btnSave').textContent = 'حفظ اسم ورقم السواق';
+    }
+    /* on a phone without the contacts API (iPhone Safari, older Android) say so
+       once instead of leaving her wondering where the picker went */
+    var phoneish = (navigator.maxTouchPoints > 0) && Math.min(window.innerWidth || 999, (window.screen && screen.width) || 999) <= 820;
+    if (!contactsSupported() && phoneish && $('#fDriver') && !$('#fDriver').disabled) {
+      showPickHint('الاختيار من جهات الاتصال مش متاح على المتصفح ده — اكتبي الرقم بإيدك.');
     }
     var note = $('#formNote');
     if (note) {
@@ -1648,11 +1692,11 @@ function buildXlsx(trips){
       /* back from the contacts sheet: if the promise still has not settled, say so
          and free the button, so the next tap is not swallowed */
       if (pickBusy) {
-        setPickDiag('picked: back from the sheet, no result yet');
+        setPickDiag(PICK_VER + ' · back from the sheet, no result yet');
         setTimeout(function () {
           if (!pickBusy) return;
           endPick();
-          setPickDiag('picked: the picker never answered');
+          setPickDiag(PICK_VER + ' · the picker never answered (no promise result)');
         }, 1500);
       }
     });
