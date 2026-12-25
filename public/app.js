@@ -971,13 +971,29 @@ function buildXlsx(trips){
   }
 
   function pickDriverContact() {
+    /* a locked field cannot take the value, so the picker must not open at all:
+       on the owner's price form everything except the price is locked */
+    var fld = $('#fDriver');
+    if (fld && fld.disabled) return;
     if (!contactsSupported() || pickBusy) return;
     pickBusy = true;
     /* if the picker never settles (seen on some Android builds), the button must
        not stay dead: after 90s the next tap is allowed again */
     pickWatchdog = setTimeout(endPick, 90000);
+    /* a trace before the sheet opens, so a picker that never comes back still
+       leaves something in the diagnostic line instead of an empty space */
+    setPickDiag('opened…');
 
-    navigator.contacts.select(['tel', 'name'], { multiple: false }).then(function (list) {
+    var pending;
+    try {
+      pending = navigator.contacts.select(['tel', 'name'], { multiple: false });
+    } catch (e) {
+      endPick();
+      setPickDiag('picked: threw ' + ((e && (e.name || e.message)) || 'unknown'));
+      return;
+    }
+
+    pending.then(function (list) {
       endPick();
       if (!list || !list.length) { setPickDiag('picked: no result'); return; }   /* she closed it: nothing changes */
       var c = list[0] || {};
@@ -1054,6 +1070,8 @@ function buildXlsx(trips){
     if (isDriverRole) {
       $('#fDriverName').disabled = false; $('#fDriverName').classList.remove('locked');
       $('#fDriver').disabled = false; $('#fDriver').classList.remove('locked');
+      var pbDrv = $('#btnPickContact');
+      if (pbDrv) { pbDrv.hidden = !contactsSupported(); pbDrv.disabled = false; }
       $('#formTitle').textContent = 'بيانات السواق';
       $('#btnSave').textContent = 'حفظ اسم ورقم السواق';
     }
@@ -1081,6 +1099,9 @@ function buildXlsx(trips){
     ['#fDate', '#fTime', '#fReturnTime', '#fHotel', '#fDriver', '#fDriverName', '#fFromSearch', '#fTo'].forEach(function (sel) {
       var el = $(sel); if (!el) return; el.disabled = on; el.classList.toggle('locked', on);
     });
+    /* the pick button only belongs where the number can actually be written */
+    var pb = $('#btnPickContact');
+    if (pb) { pb.hidden = on || !contactsSupported(); pb.disabled = on; }
     $$('#segType .seg-btn, #segLegs .seg-btn, #vehicleChips .chip, #zoneChips .chip').forEach(function (b) { b.classList.toggle('locked', on); });
   }
   function renderType() { $$('#segType .seg-btn').forEach(function (b) { b.classList.toggle('on', b.dataset.type === state.type); }); applyTypeMode(); }
@@ -1623,6 +1644,16 @@ function buildXlsx(trips){
       if (sf && sf.classList.contains('open')) {
         applyDriverFields();
         setTimeout(applyDriverFields, 250);
+      }
+      /* back from the contacts sheet: if the promise still has not settled, say so
+         and free the button, so the next tap is not swallowed */
+      if (pickBusy) {
+        setPickDiag('picked: back from the sheet, no result yet');
+        setTimeout(function () {
+          if (!pickBusy) return;
+          endPick();
+          setPickDiag('picked: the picker never answered');
+        }, 1500);
       }
     });
     if (contactsSupported()) {
