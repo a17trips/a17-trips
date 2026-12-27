@@ -1145,6 +1145,7 @@ function buildXlsx(trips){
     setPickDiag('');
     showPickHint('');
     $('#fReturnTime').value = trip ? (trip.returnTime || '') : '';
+    var pblk0 = $('#presenceBlock'); if (pblk0) pblk0.hidden = false;
     state.presence = (trip && trip.presence) || 'فندق';
     state.presenceTime = trip ? (trip.presenceTime || '') : '';
     var ptf0 = $('#fPresenceTime'); if (ptf0) ptf0.value = state.presence === 'مندوب' ? state.presenceTime : '';
@@ -1174,8 +1175,12 @@ function buildXlsx(trips){
       if (state.me.role === 'driver') {
         $$('#presenceChips .chip').forEach(function (b) { b.classList.remove('locked'); });
         var ptf = $('#fPresenceTime'); if (ptf) { ptf.classList.remove('locked'); ptf.disabled = state.presence !== 'مندوب'; }
-        var pnote = $('#formNote');
-        if (pnote) pnote.textContent = 'تعديل اسم ورقم السائق والتواجد فقط. بقية بيانات الرحلة مقفلة ولا تتغير من هنا.';
+      }
+      /* ahmed keeps driver name and number only: the presence control is not his,
+         so it is hidden rather than shown greyed out */
+      if (state.me.role === 'ahmed') {
+        var pblk = $('#presenceBlock');
+        if (pblk) pblk.hidden = true;
       }
     }
     /* on a phone without the contacts API (iPhone Safari, older Android) say so
@@ -1188,7 +1193,9 @@ function buildXlsx(trips){
     if (note) {
       if (isDriverRole) {
         note.hidden = false;
-        note.textContent = 'تعديل اسم ورقم السائق فقط. بقية بيانات الرحلة مقفلة ولا تتغير من هنا.';
+        note.textContent = (state.me.role === 'driver')
+          ? 'تعديل اسم ورقم السائق والتواجد فقط. بقية بيانات الرحلة مقفلة ولا تتغير من هنا.'
+          : 'تعديل اسم ورقم السائق فقط. بقية بيانات الرحلة مقفلة ولا تتغير من هنا.';
       } else {
         note.hidden = true;
         note.textContent = '';
