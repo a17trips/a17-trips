@@ -232,8 +232,8 @@ function ensureMap(){
       state.hotel.lat=e.latlng.lat; state.hotel.lon=e.latlng.lng;
       state.hotel.manual=true;
       afterCoords();
-      var mn=$('#mapNote'); if(mn) mn.textContent='المسافة بالخط المستقيم من وسط الغردقة. اضغطي مرة أخرى على الخريطة إذا أردتِ تحريك الدبوس.';
-      toast('وضعتِ الدبوس يدويًا، وأُعيد اقتراح المنطقة');
+      var mn=$('#mapNote'); if(mn) mn.textContent='المسافة بالخط المستقيم من وسط الغردقة. اضغط مرة أخرى على الخريطة إذا أردت تحريك الدبوس.';
+      toast('تم وضع الدبوس يدويًا، وأُعيد اقتراح المنطقة');
     });
     map.on('tileerror',function(){ var f=$('#mapFallback'); if(f) f.style.display='grid'; });
   }catch(e){ console.warn(e); }
@@ -492,7 +492,7 @@ function buildXlsx(trips){
     $('#actorErr').classList.remove('show');
     $('#actorHint').textContent = cur
       ? 'هذا الاسم يُسجَّل مع كل تعديل من هذا الهاتف. غيّره إذا صار الهاتف عند شخص آخر.'
-      : 'حساب الأوبريشن مشترك: اكتب اسمك ليُسجَّل مع كل تعديل تعمله من هذا الهاتف.';
+      : 'هذا الحساب مشترك: اكتب اسمك ليُسجَّل مع كل تعديل من هذا الهاتف.';
     openSheet('#sheetActor');
     setTimeout(function () { try { $('#actorInp').focus(); } catch (e) {} }, 350);
   }
@@ -633,7 +633,7 @@ function buildXlsx(trips){
       html += '</section>';
     });
     $('#days').innerHTML = html;
-    $('#emptyWrap').innerHTML = list.length ? '' : '<div class="empty"><div class="art"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18"/><path d="M5 17l1.5-6h11L19 17"/><path d="M8 11V7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4"/></svg></div><h3>' + (q ? 'لا نتائج للبحث' : 'لا توجد رحلات بعد') + '</h3><p>' + (q ? 'جرّبي اسمًا آخر.' : ((state.me && state.me.role === 'ops') ? 'اضغطي على «رحلة جديدة» وستظهر أول رحلة هنا.' : 'بمجرد إدخال الأوبريشن رحلة، ستظهر هنا.')) + '</p></div>';
+    $('#emptyWrap').innerHTML = list.length ? '' : '<div class="empty"><div class="art"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18"/><path d="M5 17l1.5-6h11L19 17"/><path d="M8 11V7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4"/></svg></div><h3>' + (q ? 'لا نتائج للبحث' : 'لا توجد رحلات بعد') + '</h3><p>' + (q ? 'جرّب اسمًا آخر.' : ((state.me && state.me.role === 'ops') ? 'اضغط على «رحلة جديدة» وستظهر أول رحلة هنا.' : 'بمجرد إدخال الأوبريشن رحلة، ستظهر هنا.')) + '</p></div>';
     $$('#days .trip').forEach(function (b) { b.onclick = function () { openDetail(b.dataset.id); }; });
     var more = $('#loadOlder');
     if (more) more.onclick = function () {
@@ -663,7 +663,7 @@ function buildXlsx(trips){
     var h = state.hotel, sug = state.sug, chips = $('#zoneChips'), orEl = $('#zoneOr');
     if (!h || h.lat == null) {
       zc.textContent = '—'; zc.className = 'zc-zone';
-      why.textContent = 'تُحتسب المنطقة تلقائيًا من موقع الفندق على الخريطة. اختاري الفندق من نتائج البحث أو ضعي الدبوس.';
+      why.textContent = 'تُحتسب المنطقة تلقائيًا من موقع الفندق على الخريطة. اختر الفندق من نتائج البحث أو ضع الدبوس.';
       ev.textContent = ''; act.innerHTML = ''; card.classList.remove('ok');
       if (chips) chips.innerHTML = '';
       if (orEl) orEl.hidden = true;
@@ -714,12 +714,12 @@ function buildXlsx(trips){
       geocode(q).then(function (list) {
         if (seq !== searchSeq) return;
         if (!list.length) {
-          $('#hotelHint').textContent = 'لا نتيجة لهذا الاسم على الخريطة. جرّبي كتابته بالإنجليزية، أو ضعي الدبوس بنفسك.';
-          res.innerHTML = '<button type="button" class="manual-btn" id="btnManualPin">لم أجد الفندق — ضعي الدبوس على الخريطة</button>';
+          $('#hotelHint').textContent = 'لا نتيجة لهذا الاسم على الخريطة. جرّب كتابته بالإنجليزية، أو ضع الدبوس بنفسك.';
+          res.innerHTML = '<button type="button" class="manual-btn" id="btnManualPin">لم أجد الفندق — ضع الدبوس على الخريطة</button>';
           var mb = $('#btnManualPin'); if (mb) mb.onclick = showManualMap;
           return;
         }
-        $('#hotelHint').textContent = list.length + ' نتيجة — اضغطي على الفندق الصحيح:';
+        $('#hotelHint').textContent = list.length + ' نتيجة — اضغط على الفندق الصحيح:';
         res.innerHTML = list.map(function (r, i) {
           return '<button type="button" class="res" data-i="' + i + '"><span class="res-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>'
             + '<span class="res-t"><b>' + esc(r.name) + (kindLabel(r.kind) ? '<span class="res-kind" style="display:inline-block;vertical-align:middle">' + esc(kindLabel(r.kind)) + '</span>' : '') + '</b><span>' + esc(r.addr) + '</span></span>'
@@ -734,12 +734,12 @@ function buildXlsx(trips){
     state.hotel = { name: name || 'مكان', addr: '', lat: null, lon: null, manual: true };
     state.zone = null; state.sug = null;
     $('#results').innerHTML = '';
-    $('#hotelHint').textContent = 'اضغطي على موقع الفندق على الخريطة، وسأحسب المسافة وأقترح المنطقة.';
+    $('#hotelHint').textContent = 'اضغط على موقع الفندق على الخريطة، وسأحسب المسافة وأقترح المنطقة.';
     $('#picked').classList.add('show');
     $('#pkName').textContent = state.hotel.name;
     $('#pkAddr').textContent = 'الدبوس غير موضوع بعد';
-    $('#pkKm').textContent = 'اضغطي على الخريطة أدناه';
-    var mn = $('#mapNote'); if (mn) mn.textContent = 'اضغطي على موقع الفندق على الخريطة لأحسب المسافة.';
+    $('#pkKm').textContent = 'اضغط على الخريطة أدناه';
+    var mn = $('#mapNote'); if (mn) mn.textContent = 'اضغط على موقع الفندق على الخريطة لأحسب المسافة.';
     ensureMap();
     if (map) { map.setView(HURGHADA, 11, { animate: false }); setTimeout(function () { map.invalidateSize(); }, 150); }
     renderZone();
@@ -749,7 +749,7 @@ function buildXlsx(trips){
     state.zone = null; state.sug = null; state.zoneTouched = false;
     $('#fHotel').value = r.name;
     $('#results').innerHTML = '';
-    $('#hotelHint').textContent = 'إذا لم يكن هذا الفندق الصحيح، غيّري الاسم أو اضغطي على الخريطة وضعي الدبوس بنفسك.';
+    $('#hotelHint').textContent = 'إذا لم يكن هذا الفندق الصحيح، غيّر الاسم أو اضغط على الخريطة وضع الدبوس بنفسك.';
     afterCoords();
   }
   function afterCoords() {
@@ -871,7 +871,7 @@ function buildXlsx(trips){
       var seq = ++fromSeq;
       geocode(q).then(function (list) {
         if (seq !== fromSeq) return;
-        if (!list.length) { res.innerHTML = '<div class="hint" style="padding:8px">لا نتيجة لهذا الاسم. جرّبي اسمًا آخر.</div>'; return; }
+        if (!list.length) { res.innerHTML = '<div class="hint" style="padding:8px">لا نتيجة لهذا الاسم. جرّب اسمًا آخر.</div>'; return; }
         res.innerHTML = list.map(resRowHtml).join('');
         $$('#fromResults .res').forEach(function (b) {
           b.onclick = function () {
@@ -1040,7 +1040,7 @@ function buildXlsx(trips){
     var hasApi = !!api, fnType = api ? typeof api.select : 'none';
     if (!hasApi || fnType !== 'function') {
       setPickDiag(PICK_VER + ' · contacts: ' + (hasApi ? 'yes' : 'no') + ' · select: ' + fnType + ' · secure: ' + (window.isSecureContext ? 'yes' : 'no'));
-      showPickHint('الاختيار من جهات الاتصال غير متاح على هذا المتصفح — اكتبي الرقم يدويًا.');
+      showPickHint('الاختيار من جهات الاتصال غير متاح على هذا المتصفح — اكتب الرقم يدويًا.');
       return;
     }
 
@@ -1053,7 +1053,7 @@ function buildXlsx(trips){
     } catch (e) {
       endPick();
       setPickDiag(PICK_VER + ' · threw ' + errName(e) + ': ' + errMsg(e));
-      showPickHint('رفض المتصفح فتح جهات الاتصال — اكتبي الرقم يدويًا.');
+      showPickHint('رفض المتصفح فتح جهات الاتصال — اكتب الرقم يدويًا.');
       return;
     }
     setPickDiag(PICK_VER + ' · opened, waiting for the sheet…');
@@ -1080,7 +1080,7 @@ function buildXlsx(trips){
         try { localStorage.setItem('a17_last_pick', JSON.stringify(c).slice(0, 500)); } catch (e) {}
         setPickDiag(PICK_VER + ' · ' + n + ' back · tel[0] · name: ' + (nm || '—') + ' · no number on this contact');
         if (nm) { state.driverName = nm; applyDriverFields(); }
-        showPickHint('جهة الاتصال هذه لا تحتوي على رقم مسجّل — اكتبي الرقم يدويًا.');
+        showPickHint('جهة الاتصال هذه لا تحتوي على رقم مسجّل — اكتب الرقم يدويًا.');
         return;
       }
       var digits = normPhone(tel);
@@ -1094,13 +1094,13 @@ function buildXlsx(trips){
       var wrote = !!(el && !el.disabled && el.value === digits);
       setPickDiag(PICK_VER + ' · ' + n + ' back · tel[' + telArr.length + ']: ' + (rawFirst || '—')
         + ' · name: ' + (nm || '—') + ' · wrote: ' + (wrote ? digits : 'no'));
-      if (!digits) showPickHint('الرقم في جهة الاتصال غير مقروء — اكتبي الرقم يدويًا.');
-      else if (!wrote) showPickHint('تمت قراءة الرقم لكن الحقل لا يقبل الكتابة — اكتبيه يدويًا.');
+      if (!digits) showPickHint('الرقم في جهة الاتصال غير مقروء — اكتب الرقم يدويًا.');
+      else if (!wrote) showPickHint('تمت قراءة الرقم لكن الحقل لا يقبل الكتابة — اكتبه يدويًا.');
     }).catch(function (err) {
       endPick();
       setPickDiag(PICK_VER + ' · error ' + errName(err) + (errMsg(err) ? ': ' + errMsg(err) : ''));
       try { localStorage.setItem('a17_pick_error', errName(err) + ': ' + errMsg(err)); } catch (e) {}
-      if (errName(err) !== 'AbortError') showPickHint('جهات الاتصال مقفلة أو غير متاحة — اكتبي الرقم يدويًا.');
+      if (errName(err) !== 'AbortError') showPickHint('جهات الاتصال مقفلة أو غير متاحة — اكتب الرقم يدويًا.');
     });
   }
 
@@ -1157,7 +1157,7 @@ function buildXlsx(trips){
        once instead of leaving her wondering where the picker went */
     var phoneish = (navigator.maxTouchPoints > 0) && Math.min(window.innerWidth || 999, (window.screen && screen.width) || 999) <= 820;
     if (!contactsSupported() && phoneish && $('#fDriver') && !$('#fDriver').disabled) {
-      showPickHint('الاختيار من جهات الاتصال غير متاح على هذا المتصفح — اكتبي الرقم يدويًا.');
+      showPickHint('الاختيار من جهات الاتصال غير متاح على هذا المتصفح — اكتب الرقم يدويًا.');
     }
     var note = $('#formNote');
     if (note) {
@@ -1326,13 +1326,13 @@ function buildXlsx(trips){
     if (be) be.onclick = function () { closeSheet('#sheetDetail'); setTimeout(function () { openForm(t, role === 'owner' ? { priceOnly: true } : undefined); }, 200); };
     var bc = $('#btnCancelTrip');
     if (bc) bc.onclick = function () {
-      if (!cn && !confirm('هل تلغين هذه الرحلة؟ ستبقى ظاهرة ومعلّمة «ملغية».')) return;
+      if (!cn && !confirm('هل تريد إلغاء هذه الرحلة؟ ستبقى ظاهرة ومعلّمة «ملغية».')) return;
       api('POST', '/trips/' + t.id + (cn ? '/restore' : '/cancel')).then(function () { closeSheet('#sheetDetail'); return refresh(); })
         .then(function () { toast(cn ? 'أُعيدت الرحلة إلى العمل' : 'أُلغيت الرحلة'); }).catch(function (e) { toast(e.message); });
     };
     var bd = $('#btnDeparted');
     if (bd) bd.onclick = function () {
-      if (!confirm('هل تسجّلين أن هذه الرحلة انطلقت؟ سيُرسل تنبيه إلى أحمد.')) return;
+      if (!confirm('هل تريد تسجيل أن هذه الرحلة انطلقت؟ سيُرسل تنبيه إلى أحمد.')) return;
       api('POST', '/trips/' + t.id + '/depart').then(function () { closeSheet('#sheetDetail'); return refresh(); })
         .then(function () { toast('تم تسجيل أن الرحلة انطلقت'); }).catch(function (e) { toast(e.message); });
     };
