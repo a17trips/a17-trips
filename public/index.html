@@ -973,10 +973,10 @@ input,select{outline:none}
   </div>
   <div class="login-card">
     <h2>أحمد 17 — التشغيلات</h2>
-    <p>ادخل بحسابك. كل واحد بيشوف اللي يخصه.</p>
+    <p>ادخل بحسابك. كل مستخدم يرى ما يخصه.</p>
     <p class="login-err" id="loginErr"></p>
-    <input class="inp" id="loginEmail" type="email" placeholder="الإيميل" autocomplete="username" dir="ltr">
-    <input class="inp" id="loginPass" type="password" placeholder="الباسورد" autocomplete="current-password">
+    <input class="inp" id="loginEmail" type="email" placeholder="البريد الإلكتروني" autocomplete="username" dir="ltr">
+    <input class="inp" id="loginPass" type="password" placeholder="كلمة المرور" autocomplete="current-password">
     <button class="btn btn-primary" id="loginBtn" style="width:100%">دخول</button>
   </div>
 </div>
@@ -1015,7 +1015,7 @@ input,select{outline:none}
   </div>
 
   <div class="search">
-    <input id="q" placeholder="دوّري على فندق أو سواق أو سبلاير" autocomplete="off">
+    <input id="q" placeholder="ابحثي عن فندق أو سائق أو مورد" autocomplete="off">
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
   </div>
 
@@ -1024,7 +1024,7 @@ input,select{outline:none}
   <div id="moreWrap"></div>
   <p class="privacy">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-    كل حاجة متزامنة على السيرفر — أي تعديل من أي موبايل بيظهر للكل
+    كل شيء متزامن على الخادم — أي تعديل من أي هاتف يظهر للجميع
   </p>
 </main>
 
@@ -1034,7 +1034,7 @@ input,select{outline:none}
       <div class="ic" id="accLockIcon" style="background:#fef2f2;color:#b91c1c">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
       </div>
-      <h3 id="accLockTitle">الصفحة مقفولة</h3>
+      <h3 id="accLockTitle">الصفحة مقفلة</h3>
       <p id="accLockText">—</p>
       <button class="btn btn-primary" id="btnAccAction" style="margin-top:16px;width:100%">افتحي الصفحة</button>
     </div>
@@ -1045,7 +1045,7 @@ input,select{outline:none}
     <div class="hero-total"><span id="accMoney">0</span><small>ج.م</small></div>
     <div class="hero-grid">
       <div class="hero-cell"><b id="accPriced">0</b><span>رحلة مسعّرة</span></div>
-      <div class="hero-cell"><b id="accUnpriced">0</b><span>من غير سعر</span></div>
+      <div class="hero-cell"><b id="accUnpriced">0</b><span>بدون سعر</span></div>
       <div class="hero-cell"><b id="accCancelled">0</b><span>ملغية</span></div>
     </div>
   </section>
@@ -1055,24 +1055,24 @@ input,select{outline:none}
   <div id="accCollect"></div>
 
   <div class="card" style="margin-top:12px">
-    <p class="card-t">بنودك انتي (لسه)</p>
-    <p class="hint" style="margin:0">الصفحة دي بتتغذى من الرحلات لوحدها: أول ما تحددي سعر رحلة، بيظهر هنا على طول. التحصيل والمصاريف والخزنة نضيفهم بعدين زي ما تحبي — قوليلي وأنا أظبطهم.</p>
+    <p class="card-t">بنودك أنتِ (لم تُضف بعد)</p>
+    <p class="hint" style="margin:0">هذه الصفحة تتغذى من الرحلات تلقائيًا: بمجرد تحديد سعر رحلة يظهر هنا فورًا. أما التحصيل والمصاريف والخزينة فسنضيفها لاحقًا كما تحبين — أخبريني وأنا أضبطها.</p>
   </div>
 
   <div class="actions" style="margin-top:12px">
-    <button class="btn btn-ghost" id="btnChangePin" style="flex:1">تغيير الباسورد</button>
+    <button class="btn btn-ghost" id="btnChangePin" style="flex:1">تغيير كلمة المرور</button>
     <button class="btn btn-ghost" id="btnLockAcc">اقفلي الصفحة</button>
   </div>
-  <a class="btn btn-ghost" id="btnBackup" href="/api/backup" style="display:flex;width:100%;margin-top:10px;text-decoration:none">نسخة احتياطية (ملف على الموبايل)</a>
+  <a class="btn btn-ghost" id="btnBackup" href="/api/backup" style="display:flex;width:100%;margin-top:10px;text-decoration:none">نسخة احتياطية (ملف على الهاتف)</a>
   <div class="card" style="margin-top:10px">
     <p class="card-t">استيراد من النسخة القديمة</p>
-    <p class="hint" style="margin:0 0 8px">لو عندك رحلات مسجّلة في ملف الأبليكيشن القديم، خدي «نسخة احتياطية» منه وارفعيها هنا مرة واحدة.</p>
+    <p class="hint" style="margin:0 0 8px">إذا كانت لديك رحلات مسجّلة في ملف التطبيق القديم، خذي «نسخة احتياطية» منه وارفعيها هنا مرة واحدة.</p>
     <input type="file" id="importFile" accept=".json,application/json" class="inp" style="padding:8px">
   </div>
-  <p class="hint" style="text-align:center;margin:10px 0 0">الباسورد ده بيقفل الصفحة على الموبايل. لو حد وصله الملف نفسه، الباسورد مش حماية كاملة — الحماية الحقيقية بتيجي مع نسخة السيرفر.</p>
+  <p class="hint" style="text-align:center;margin:10px 0 0">كلمة المرور هذه تقفل الصفحة على الهاتف. وإذا وصل الملف نفسه إلى أحد، فكلمة المرور ليست حماية كاملة — الحماية الحقيقية تأتي مع نسخة الخادم.</p>
   <p class="privacy">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-    الحسابات متزامنة على السيرفر
+    الحسابات متزامنة على الخادم
   </p>
   </div>
 </main>
@@ -1083,7 +1083,7 @@ input,select{outline:none}
       <div class="ic" style="background:#fef2f2;color:#b91c1c">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
       </div>
-      <h3 id="monthLockTitle">الصفحة مقفولة</h3>
+      <h3 id="monthLockTitle">الصفحة مقفلة</h3>
       <p id="monthLockText">—</p>
       <button class="btn btn-primary" id="btnMonthAction" style="margin-top:16px;width:100%">افتحي الصفحة</button>
     </div>
@@ -1095,12 +1095,12 @@ input,select{outline:none}
       <div class="hero-grid">
         <div class="hero-cell"><b id="monthDays">0</b><span>يوم فيه رحلات</span></div>
         <div class="hero-cell"><b id="monthTrips">0</b><span>رحلة</span></div>
-        <div class="hero-cell"><b id="monthUnpriced">0</b><span>من غير سعر</span></div>
+        <div class="hero-cell"><b id="monthUnpriced">0</b><span>بدون سعر</span></div>
       </div>
     </section>
     <div class="month-switch">
-      <button class="btn btn-ghost" id="monthPrev" style="flex:1">‹ الشهر اللي فات</button>
-      <button class="btn btn-ghost" id="monthNext" style="flex:1">الشهر اللي جاي ›</button>
+      <button class="btn btn-ghost" id="monthPrev" style="flex:1">‹ الشهر الماضي</button>
+      <button class="btn btn-ghost" id="monthNext" style="flex:1">الشهر القادم ›</button>
     </div>
     <div id="monthList"></div>
   </div>
@@ -1192,7 +1192,7 @@ input,select{outline:none}
         <div class="fld">
           <label for="fHotel">اسم الفندق</label>
           <input class="inp" id="fHotel" placeholder="مثال: Titanic Palace" autocomplete="off" spellcheck="false">
-          <p class="hint" id="hotelHint">اكتبي حرفين على الأقل، والأبليكيشن يدوّر على الفندق ويجيب مكانه ومسافته من الغردقة.</p>
+          <p class="hint" id="hotelHint">اكتبي حرفين على الأقل، وسيبحث التطبيق عن الفندق ويجلب موقعه ومسافته من الغردقة.</p>
           <div class="results" id="results"></div>
         </div>
 
@@ -1209,9 +1209,9 @@ input,select{outline:none}
           </div>
           <div class="map-wrap">
             <div id="map"></div>
-            <div class="map-fallback" id="mapFallback">الخريطة مش راضية تتحمل. المسافة والمنطقة اتحسبوا من إحداثيات الفندق برضه.</div>
+            <div class="map-fallback" id="mapFallback">تعذّر تحميل الخريطة. وقد حُسبت المسافة والمنطقة من إحداثيات الفندق أيضًا.</div>
           </div>
-          <p class="map-note" id="mapNote">المسافة بالخط المستقيم من وسط الغردقة. دوسي على الخريطة لو عايزة تحطي الدبوس بإيدك.</p>
+          <p class="map-note" id="mapNote">المسافة بالخط المستقيم من وسط الغردقة. اضغطي على الخريطة إذا أردتِ وضع الدبوس يدويًا.</p>
         </div>
 
         <div class="zone-card" id="zoneCard">
@@ -1219,13 +1219,13 @@ input,select{outline:none}
             <span class="zc-lbl">المنطقة (داخلي / خارجي)</span>
             <span class="zc-zone" id="zcZone">—</span>
           </div>
-          <p class="zc-why" id="zcWhy">اختاري الفندق من نتايج البحث، وأنا هقترح المنطقة من مكانه.</p>
+          <p class="zc-why" id="zcWhy">اختاري الفندق من نتائج البحث، وسأقترح المنطقة من موقعه.</p>
           <p class="zc-ev" id="zcEv"></p>
           <div class="zc-act" id="zcAct"></div>
-          <p class="zc-or" id="zoneOr">انتي بس اللي تقدري تغيّريها:</p>
+          <p class="zc-or" id="zoneOr">أنتِ وحدك من يمكنها تغييرها:</p>
           <div class="chips" id="zoneChips"></div>
         </div>
-        <p class="err" id="errZone">أكّدي المنطقة الأول (اقتراح أو اختيار منك) قبل الحفظ.</p>
+        <p class="err" id="errZone">أكّدي المنطقة أولًا (اقتراح أو اختيار منك) قبل الحفظ.</p>
       </div>
 
       <div class="card" id="routeCard" hidden>
@@ -1236,22 +1236,22 @@ input,select{outline:none}
         <div class="fld">
           <label>من — فنادق التجميع</label>
           <div class="chips" id="fromList" style="margin-bottom:8px"></div>
-          <input class="inp" id="fFromSearch" placeholder="دوّري على فندق التجميع وزوديه" autocomplete="off" spellcheck="false">
+          <input class="inp" id="fFromSearch" placeholder="ابحثي عن فندق التجميع وأضيفيه" autocomplete="off" spellcheck="false">
           <div class="results" id="fromResults"></div>
         </div>
         <div class="fld" style="margin:0">
           <label for="fTo">إلى — فنادق الوصول</label>
           <div class="chips" id="toList" style="margin-bottom:8px"></div>
-          <input class="inp" id="fTo" placeholder="اكتبي المكان بالعربي وزوديه" autocomplete="off" spellcheck="false">
+          <input class="inp" id="fTo" placeholder="اكتبي المكان بالعربية وأضيفيه" autocomplete="off" spellcheck="false">
           <div class="results" id="toResults"></div>
           <p class="hint" id="toHint" style="margin:6px 0 0" hidden></p>
         </div>
       </div>
 
       <div class="card">
-        <p class="card-t">العربية والفردات</p>
+        <p class="card-t">المركبة والفردات</p>
         <div class="fld">
-          <label>نوع العربية</label>
+          <label>نوع المركبة</label>
           <div class="chips" id="vehicleChips"></div>
         </div>
         <div class="fld" style="margin:0">
@@ -1261,16 +1261,16 @@ input,select{outline:none}
       </div>
 
       <div class="card">
-        <p class="card-t">السواق</p>
+        <p class="card-t">السائق</p>
         <div class="row">
           <div class="fld" style="margin:0">
-            <label for="fDriverName">اسم السواق</label>
-            <input class="inp" id="fDriverName" list="driverList" placeholder="اسم السواق" autocomplete="off">
+            <label for="fDriverName">اسم السائق</label>
+            <input class="inp" id="fDriverName" list="driverList" placeholder="اسم السائق" autocomplete="off">
             <datalist id="driverList"></datalist>
           </div>
           <div class="fld" style="margin:0">
             <div class="fld-top">
-              <label for="fDriver">رقم السواق</label>
+              <label for="fDriver">رقم السائق</label>
               <button type="button" class="pick-btn" id="btnPickContact" hidden aria-label="اختيار من جهات الاتصال" title="اختيار من جهات الاتصال">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="12" cy="10.5" r="2.6"/><path d="M7.6 17.4a4.7 4.7 0 0 1 8.8 0"/></svg>
               </button>
@@ -1293,11 +1293,11 @@ input,select{outline:none}
             <input class="inp" id="fCollectAmount" type="number" inputmode="decimal" placeholder="0" min="0" step="any">
           </div>
           <div class="fld" style="margin:0">
-            <label for="fCollectBy">اللي حصّل</label>
-            <input class="inp" id="fCollectBy" list="collectorList" placeholder="اسم اللي حصّل" autocomplete="off">
+            <label for="fCollectBy">من حصّل</label>
+            <input class="inp" id="fCollectBy" list="collectorList" placeholder="اسم من حصّل" autocomplete="off">
             <datalist id="collectorList">
               <option value="أحمد 17"></option>
-              <option value="السواق"></option>
+              <option value="السائق"></option>
               <option value="الأوبريشن"></option>
             </datalist>
           </div>
@@ -1327,7 +1327,7 @@ input,select{outline:none}
         </datalist>
       </div>
 
-      <p class="hint" style="text-align:center;margin:2px 0 0">كل الخانات اللي فوق بتتخزن على الموبايل، وتنفع تتعدل في أي وقت.</p>
+      <p class="hint" style="text-align:center;margin:2px 0 0">كل الحقول أعلاه تُحفظ على الهاتف، ويمكن تعديلها في أي وقت.</p>
     </div>
     <div class="sheet-foot">
       <button class="btn btn-primary" id="btnSave">حفظ الرحلة</button>
@@ -1355,23 +1355,23 @@ input,select{outline:none}
   <div class="sheet-bg" data-close="1"></div>
   <div class="sheet-panel small">
     <div class="sheet-head">
-      <h2>مين اللي بيدخل؟</h2>
+      <h2>من يدخل؟</h2>
       <button class="close-x" data-close="1" aria-label="إغلاق">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
     <div class="sheet-body">
-      <p class="hint" style="margin-top:0">الاسم ده بيتسجّل مع أي رحلة تضيفيها أو تعدّليها، عشان تعرفي مين عدّل وإمتى. في النسخة المشتركة هيبقى لكل واحد حساب بحاله.</p>
+      <p class="hint" style="margin-top:0">يُسجَّل هذا الاسم مع أي رحلة تضيفينها أو تعدّلينها، لمعرفة من عدّل ومتى. في النسخة المشتركة يكون لكل مستخدم حساب خاص به.</p>
       <div class="fld">
-        <label>مين اللي فاتح التطبيق؟</label>
+        <label>من يستخدم التطبيق الآن؟</label>
         <div class="chips" id="roleChips"></div>
       </div>
       <div class="fld">
         <label for="fUser">الاسم</label>
-        <input class="inp" id="fUser" placeholder="كوكا / أحمد 17 / اسم السواق" autocomplete="off">
+        <input class="inp" id="fUser" placeholder="كوكا / أحمد 17 / اسم السائق" autocomplete="off">
       </div>
       <div class="fld" id="driverPhoneWrap" hidden style="display:none">
-        <label for="fUserPhone">رقم السواق (عشان يشوف رحلاته هو بس)</label>
+        <label for="fUserPhone">رقم السائق (ليَرى رحلاته هو فقط)</label>
         <input class="inp" id="fUserPhone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="off">
       </div>
       <div class="chips" id="userQuick"></div>
@@ -1386,7 +1386,7 @@ input,select{outline:none}
   <div class="sheet-bg" data-close="1"></div>
   <div class="sheet-panel small">
     <div class="sheet-head">
-      <h2 id="pinTitle">باسورد صفحة الحسابات</h2>
+      <h2 id="pinTitle">كلمة مرور صفحة الحسابات</h2>
       <button class="close-x" data-close="1" aria-label="إغلاق">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -1394,18 +1394,40 @@ input,select{outline:none}
     <div class="sheet-body">
       <p class="hint" id="pinHint" style="margin-top:0"></p>
       <div class="fld">
-        <label for="pin1" id="pinLbl1">الباسورد</label>
+        <label for="pin1" id="pinLbl1">كلمة المرور</label>
         <input class="inp" id="pin1" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="••••">
       </div>
       <div class="fld" id="pin2Wrap" hidden>
-        <label for="pin2">تأكيد الباسورد</label>
+        <label for="pin2">تأكيد كلمة المرور</label>
         <input class="inp" id="pin2" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="••••">
       </div>
       <p class="err" id="pinErr"></p>
       <p class="hint" id="pinNote"></p>
-      <button class="btn btn-ghost" id="btnForgotPin" hidden style="width:100%;margin-top:10px;font-size:12px">نسيتي الباسورد؟</button>
+      <button class="btn btn-ghost" id="btnForgotPin" hidden style="width:100%;margin-top:10px;font-size:12px">نسيتِ كلمة المرور؟</button>
     </div>
     <div class="sheet-foot"><button class="btn btn-primary" id="btnPinGo">فتح</button></div>
+  </div>
+</div>
+
+<!-- ============ WhatsApp to the driver ============ -->
+<div class="sheet" id="sheetWa">
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet-panel small">
+    <div class="sheet-head">
+      <h2>إرسال تفاصيل التشغيلة</h2>
+      <button class="close-x" data-close="1" aria-label="إغلاق">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p style="margin:0 0 10px;font-size:13.5px;line-height:1.65">هل تريد إرسال تفاصيل التشغيلة واتساب إلى <b id="waWho"></b>؟</p>
+      <pre id="waPreview" dir="rtl" style="margin:0;background:#f4f7f8;border:1px solid var(--line2);border-radius:12px;padding:10px 12px;font-family:inherit;font-size:12.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word;color:var(--ink)"></pre>
+      <p class="err" id="waNote"></p>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-ghost" id="waLater" style="flex:0 0 auto">لاحقًا</button>
+      <button class="btn btn-primary" id="waSend">إرسال</button>
+    </div>
   </div>
 </div>
 
@@ -1435,7 +1457,7 @@ input,select{outline:none}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <div class="sheet-body"><div id="alertsList"></div><button class="btn btn-ghost" id="pushBtn">شغّل الإشعارات على الموبايل ده</button><button class="btn btn-ghost" id="logoutBtn" style="width:100%;margin-top:8px">تسجيل خروج</button></div>
+    <div class="sheet-body"><div id="alertsList"></div><button class="btn btn-ghost" id="pushBtn">تشغيل الإشعارات على هذا الهاتف</button><button class="btn btn-ghost" id="logoutBtn" style="width:100%;margin-top:8px">تسجيل خروج</button></div>
   </div>
 </div>
 

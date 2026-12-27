@@ -28,7 +28,7 @@
     return null;
   }
   var VEHICLES = ['كوستر', 'مكروباص', 'ليموزين', 'اتوبيس'];
-  var KIND_LABEL = { hotel: 'فندق', resort: 'منتجع', apartments: 'شقق فندقية', guest_house: 'بيت ضيافة', motel: 'موتيل', hostel: 'هوستل', mall: 'مول', cafe: 'كافيه', restaurant: 'مطعم', attraction: 'مكان سياحي', beach: 'بحر', bay: 'بحر', suburb: 'منطقة', town: 'مدينة', village: 'قرية', city: 'مدينة' };
+  var KIND_LABEL = { hotel: 'فندق', resort: 'منتجع', apartments: 'شقق فندقية', guest_house: 'بيت ضيافة', motel: 'موتيل', hostel: 'هوستل', mall: 'مول', cafe: 'مقهى', restaurant: 'مطعم', attraction: 'مكان سياحي', beach: 'بحر', bay: 'بحر', suburb: 'منطقة', town: 'مدينة', village: 'قرية', city: 'مدينة' };
 
 function km(a,b){var R=6371,t=Math.PI/180,la1=a[0]*t,la2=b[0]*t,dLa=(b[0]-a[0])*t,dLo=(b[1]-a[1])*t;
   var h=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(la1)*Math.cos(la2)*Math.sin(dLo/2)*Math.sin(dLo/2);
@@ -91,12 +91,12 @@ function toast(msg){
 function suggestZone(lat,lon){
   var p=[lat,lon];
   var dG=km(EL_GOUNA,p), dM=km(MAKADI,p), dS=km(SOMA,p), dSf=km(SAFAGA,p), dSH=km(SAHL_HASHEESH,p), dH=km(HURGHADA,p);
-  if(dG<=7)  return {zone:'الجونه',conf:'high',reason:'جوه الجونة (على '+nkm(dG)+' كم من مركزها).',near:'الجونة'};
-  if(dSH<=4.5) return {zone:'سهل حشيش',conf:'high',reason:'جوه سهل حشيش (على '+nkm(dSH)+' كم من مركزها).',near:'سهل حشيش'};
-  if(dM<=6.5)  return {zone:'مكادي',conf:'high',reason:'جوه مكادي باي (على '+nkm(dM)+' كم من مركزها).',near:'مكادي'};
+  if(dG<=7)  return {zone:'الجونه',conf:'high',reason:'داخل الجونة (على '+nkm(dG)+' كم من مركزها).',near:'الجونة'};
+  if(dSH<=4.5) return {zone:'سهل حشيش',conf:'high',reason:'داخل سهل حشيش (على '+nkm(dSH)+' كم من مركزها).',near:'سهل حشيش'};
+  if(dM<=6.5)  return {zone:'مكادي',conf:'high',reason:'داخل مكادي باي (على '+nkm(dM)+' كم من مركزها).',near:'مكادي'};
   if(dS<=11||dSf<=12||(lat<26.90 && dSf<=45))
              return {zone:'سفاجا',conf:'high',reason:'جنوب سهل حشيش: '+(dS<=dSf?nkm(dS)+' كم من سوما باي':nkm(dSf)+' كم من سفاجا')+'.',near:(dS<=dSf?'سوما باي':'سفاجا')};
-  if(dH<=20) return {zone:'داخلي',conf:'high',reason:'جوه الغردقة، '+nkm(dH)+' كم من وسط البلد.',near:'الغردقة'};
+  if(dH<=20) return {zone:'داخلي',conf:'high',reason:'داخل الغردقة، '+nkm(dH)+' كم من وسط البلد.',near:'الغردقة'};
   if(dH<=27) return {zone:'داخلي',conf:'mid',alt:'مكادي',reason:nkm(dH)+' كم من الغردقة — على الحد، قريبة من سهل حشيش/مكادي.',near:'حد الغردقة'};
   var best=[['مكادي',dM],['سهل حشيش',dSH],['سفاجا',dSf],['الجونه',dG]].sort(function(a,b){return a[1]-b[1];})[0];
   return {zone:best[0],conf:'low',reason:'بعيدة ('+nkm(dH)+' كم من الغردقة). أقرب منطقة معروفة: '+best[0]+'.',near:best[0]};
@@ -232,8 +232,8 @@ function ensureMap(){
       state.hotel.lat=e.latlng.lat; state.hotel.lon=e.latlng.lng;
       state.hotel.manual=true;
       afterCoords();
-      var mn=$('#mapNote'); if(mn) mn.textContent='المسافة بالخط المستقيم من وسط الغردقة. دوسي تاني على الخريطة لو عايزة تحركي الدبوس.';
-      toast('حطيتي الدبوس بإيدك، المنطقة اتقترحت من جديد');
+      var mn=$('#mapNote'); if(mn) mn.textContent='المسافة بالخط المستقيم من وسط الغردقة. اضغطي مرة أخرى على الخريطة إذا أردتِ تحريك الدبوس.';
+      toast('وضعتِ الدبوس يدويًا، وأُعيد اقتراح المنطقة');
     });
     map.on('tileerror',function(){ var f=$('#mapFallback'); if(f) f.style.display='grid'; });
   }catch(e){ console.warn(e); }
@@ -368,7 +368,7 @@ function sheetXml(rows, widths, freeze){
 
 function buildXlsx(trips){
   var enc=new TextEncoder();
-  var head=['التاريخ','الوقت','نوع الرحلة','الفندق','المنطقة','نوع العربية','الفردات','اسم السواق','رقم السواق','السعر (ج.م)','كم من الغردقة','الحالة'];
+  var head=['التاريخ','الوقت','نوع الرحلة','الفندق','المنطقة','نوع المركبة','الفردات','اسم السائق','رقم السائق','السعر (ج.م)','كم من الغردقة','الحالة'];
   var rows=[head];
   var sumPrice=0, sumLegs=0;
   trips.forEach(function(t){
@@ -379,10 +379,10 @@ function buildXlsx(trips){
       Number(t.legs)===2?'فردتان':'فردة',
       t.driverName||'', t.driver?String(t.driver):'', (t.price==null?'':Number(t.price)),
       t.distKm!=null?Number(t.distKm):'',
-      t.status==='cancelled'?'ملغية':'شغالة'
+      t.status==='cancelled'?'ملغية':'نشطة'
     ]);
   });
-  rows.push(['الإجمالي (من غير الملغية)','','','','','',sumLegs,'','',sumPrice,'','']);
+  rows.push(['الإجمالي (بدون الملغية)','','','','','',sumLegs,'','',sumPrice,'','']);
 
   var dayMap={};
   trips.forEach(function(t){
@@ -496,7 +496,7 @@ function buildXlsx(trips){
     api('POST', '/login', { email: email, password: pass }).then(function (j) {
       state.me = j.me; accUnlocked = false; hideLogin(); renderIdentity(); switchPage('ops'); return refresh();
     }).catch(function (e) {
-      err.textContent = e.message === 'auth' ? 'الإيميل أو الباسورد غلط' : (e.message || 'مش قادر أدخل');
+      err.textContent = e.message === 'auth' ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة' : (e.message || 'تعذّر الدخول');
       err.classList.add('show');
     });
   }
@@ -565,7 +565,7 @@ function buildXlsx(trips){
       var isToday = d === todayISO();
       html += '<section class="day"><div class="day-head"><div class="day-top">'
         + '<div class="day-date"><b>' + esc(fmtDate(d)) + '</b><span>' + esc(d) + '</span></div>'
-        + (isToday ? '<span class="today-pill">النهاردة</span>' : '')
+        + (isToday ? '<span class="today-pill">اليوم</span>' : '')
         + '</div>'
         + (money_ok ? '<div class="day-sum">'
           + '<span class="sum-chip"><b>' + (arr.length - cancelled) + '</b> رحلة</span>'
@@ -593,7 +593,7 @@ function buildXlsx(trips){
       html += '</section>';
     });
     $('#days').innerHTML = html;
-    $('#emptyWrap').innerHTML = list.length ? '' : '<div class="empty"><div class="art"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18"/><path d="M5 17l1.5-6h11L19 17"/><path d="M8 11V7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4"/></svg></div><h3>' + (q ? 'مفيش نتيجة للبحث' : 'لسه مفيش رحلات') + '</h3><p>' + (q ? 'جرّبي اسم تاني.' : ((state.me && state.me.role === 'ops') ? 'دوسي على «رحلة جديدة» وأول رحلة هتظهر هنا.' : 'أول ما الأوبريشن يدخل رحلة، هتظهر هنا.')) + '</p></div>';
+    $('#emptyWrap').innerHTML = list.length ? '' : '<div class="empty"><div class="art"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18"/><path d="M5 17l1.5-6h11L19 17"/><path d="M8 11V7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4"/></svg></div><h3>' + (q ? 'لا نتائج للبحث' : 'لا توجد رحلات بعد') + '</h3><p>' + (q ? 'جرّبي اسمًا آخر.' : ((state.me && state.me.role === 'ops') ? 'اضغطي على «رحلة جديدة» وستظهر أول رحلة هنا.' : 'بمجرد إدخال الأوبريشن رحلة، ستظهر هنا.')) + '</p></div>';
     $$('#days .trip').forEach(function (b) { b.onclick = function () { openDetail(b.dataset.id); }; });
     var more = $('#loadOlder');
     if (more) more.onclick = function () {
@@ -623,7 +623,7 @@ function buildXlsx(trips){
     var h = state.hotel, sug = state.sug, chips = $('#zoneChips'), orEl = $('#zoneOr');
     if (!h || h.lat == null) {
       zc.textContent = '—'; zc.className = 'zc-zone';
-      why.textContent = 'المنطقة بتتحسب لوحدها من مكان الفندق على الخريطة. اختاري الفندق من نتايج البحث أو حطي الدبوس.';
+      why.textContent = 'تُحتسب المنطقة تلقائيًا من موقع الفندق على الخريطة. اختاري الفندق من نتائج البحث أو ضعي الدبوس.';
       ev.textContent = ''; act.innerHTML = ''; card.classList.remove('ok');
       if (chips) chips.innerHTML = '';
       if (orEl) orEl.hidden = true;
@@ -635,14 +635,14 @@ function buildXlsx(trips){
     zc.className = 'zc-zone' + (shown ? ' z-' + shown : '');
     card.classList.add('ok');
     why.textContent = shown
-      ? 'المنطقة بتتحسب من مكان الفندق، مش خانة تتكتب.'
-      : 'الاقتراح مش مؤكد — المنطقة فاضية لحد ما حد يختار.';
+      ? 'تُحتسب المنطقة من موقع الفندق، وليست حقلًا يُكتب.'
+      : 'الاقتراح غير مؤكد — المنطقة فارغة حتى يختار أحد.';
     var confTxt = sug ? (sug.conf === 'high' ? 'ثقة عالية' : (sug.conf === 'mid' ? 'ثقة متوسطة' : 'ثقة ضعيفة')) : '';
-    ev.textContent = 'الدليل: ' + nkm(h.d) + ' كم من وسط الغردقة' + (sug && sug.near ? ' · أقرب منطقة: ' + sug.near : '') + (sug ? ' · ' + sug.reason : '') + (confTxt ? ' · ' + confTxt : '') + (h.manual ? ' · الدبوس محطوط بإيدك' : '');
+    ev.textContent = 'الدليل: ' + nkm(h.d) + ' كم من وسط الغردقة' + (sug && sug.near ? ' · أقرب منطقة: ' + sug.near : '') + (sug ? ' · ' + sug.reason : '') + (confTxt ? ' · ' + confTxt : '') + (h.manual ? ' · الدبوس موضوع يدويًا' : '');
     var owner = state.me && state.me.role === 'owner';
     act.innerHTML = owner
-      ? '<span class="zc-confirmed" style="color:var(--ink2)">انتي بس اللي تقدري تغيّريها</span>'
-      : '<span class="zc-confirmed" style="color:var(--ink2)">صاحبة الشغل بس اللي تغيّرها</span>';
+      ? '<span class="zc-confirmed" style="color:var(--ink2)">أنتِ وحدك من يمكنها تغييرها</span>'
+      : '<span class="zc-confirmed" style="color:var(--ink2)">صاحبة العمل وحدها من تغيّرها</span>';
     if (owner) {
       if (chips) chips.innerHTML = ZONES.map(function (z) {
         return '<button type="button" class="chip' + (state.zone === z ? ' on' : '') + '" data-zone="' + esc(z) + '">' + esc(ZONE_LABEL[z]) + '</button>';
@@ -668,18 +668,18 @@ function buildXlsx(trips){
       $('#picked').classList.remove('show'); renderZone();
     }
     if (q.length < 2) { res.innerHTML = ''; return; }
-    $('#hotelHint').innerHTML = '<span class="spin"></span> بدوّر على "' + esc(q) + '"...';
+    $('#hotelHint').innerHTML = '<span class="spin"></span> جارٍ البحث عن "' + esc(q) + '"...';
     searchTimer = setTimeout(function () {
       var seq = ++searchSeq;
       geocode(q).then(function (list) {
         if (seq !== searchSeq) return;
         if (!list.length) {
-          $('#hotelHint').textContent = 'مفيش نتيجة للاسم ده على الخريطة. جرّبي تكتبيه بالإنجليزي، أو حطي الدبوس بنفسك.';
-          res.innerHTML = '<button type="button" class="manual-btn" id="btnManualPin">مش لاقي الفندق — حطي الدبوس على الخريطة</button>';
+          $('#hotelHint').textContent = 'لا نتيجة لهذا الاسم على الخريطة. جرّبي كتابته بالإنجليزية، أو ضعي الدبوس بنفسك.';
+          res.innerHTML = '<button type="button" class="manual-btn" id="btnManualPin">لم أجد الفندق — ضعي الدبوس على الخريطة</button>';
           var mb = $('#btnManualPin'); if (mb) mb.onclick = showManualMap;
           return;
         }
-        $('#hotelHint').textContent = list.length + ' نتيجة — دوسي على الفندق الصح:';
+        $('#hotelHint').textContent = list.length + ' نتيجة — اضغطي على الفندق الصحيح:';
         res.innerHTML = list.map(function (r, i) {
           return '<button type="button" class="res" data-i="' + i + '"><span class="res-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>'
             + '<span class="res-t"><b>' + esc(r.name) + (kindLabel(r.kind) ? '<span class="res-kind" style="display:inline-block;vertical-align:middle">' + esc(kindLabel(r.kind)) + '</span>' : '') + '</b><span>' + esc(r.addr) + '</span></span>'
@@ -694,12 +694,12 @@ function buildXlsx(trips){
     state.hotel = { name: name || 'مكان', addr: '', lat: null, lon: null, manual: true };
     state.zone = null; state.sug = null;
     $('#results').innerHTML = '';
-    $('#hotelHint').textContent = 'دوسي على مكان الفندق على الخريطة، وأنا هحسب المسافة وأقترح المنطقة.';
+    $('#hotelHint').textContent = 'اضغطي على موقع الفندق على الخريطة، وسأحسب المسافة وأقترح المنطقة.';
     $('#picked').classList.add('show');
     $('#pkName').textContent = state.hotel.name;
-    $('#pkAddr').textContent = 'الدبوس لسه مش محطوط';
-    $('#pkKm').textContent = 'دوسي على الخريطة تحت';
-    var mn = $('#mapNote'); if (mn) mn.textContent = 'دوسي على مكان الفندق على الخريطة عشان أحسب المسافة.';
+    $('#pkAddr').textContent = 'الدبوس غير موضوع بعد';
+    $('#pkKm').textContent = 'اضغطي على الخريطة أدناه';
+    var mn = $('#mapNote'); if (mn) mn.textContent = 'اضغطي على موقع الفندق على الخريطة لأحسب المسافة.';
     ensureMap();
     if (map) { map.setView(HURGHADA, 11, { animate: false }); setTimeout(function () { map.invalidateSize(); }, 150); }
     renderZone();
@@ -709,7 +709,7 @@ function buildXlsx(trips){
     state.zone = null; state.sug = null; state.zoneTouched = false;
     $('#fHotel').value = r.name;
     $('#results').innerHTML = '';
-    $('#hotelHint').textContent = 'لو ده مش الفندق الصح، غيّري الاسم أو دوسي على الخريطة وحطي الدبوس بنفسك.';
+    $('#hotelHint').textContent = 'إذا لم يكن هذا الفندق الصحيح، غيّري الاسم أو اضغطي على الخريطة وضعي الدبوس بنفسك.';
     afterCoords();
   }
   function afterCoords() {
@@ -719,7 +719,7 @@ function buildXlsx(trips){
     state.sug = suggestZone(h.lat, h.lon);
     var fixed = hotelFixedZone(h.name);
     if (fixed) {
-      state.sug = { zone: fixed, conf: 'high', reason: 'فندق متسجل عند صاحبة الشغل على إنه ' + ZONE_LABEL[fixed] + '.', near: h.name, fixed: true };
+      state.sug = { zone: fixed, conf: 'high', reason: 'فندق مسجّل عند صاحبة العمل على أنه ' + ZONE_LABEL[fixed] + '.', near: h.name, fixed: true };
       if (!state.zoneTouched) state.zone = fixed;
     } else if (!state.zoneTouched) {
       /* only an unambiguous match fills the field by itself */
@@ -803,7 +803,7 @@ function buildXlsx(trips){
         state.sug = suggestZone(src.lat, src.lon);
         var fx = hotelFixedZone(src.name);
         if (fx) {
-          state.sug = { zone: fx, conf: 'high', reason: 'مكان متسجل عند صاحبة الشغل على إنه ' + ZONE_LABEL[fx] + '.', near: src.name, fixed: true };
+          state.sug = { zone: fx, conf: 'high', reason: 'مكان مسجّل عند صاحبة العمل على أنه ' + ZONE_LABEL[fx] + '.', near: src.name, fixed: true };
           if (!state.zoneTouched) state.zone = fx;
         } else if (!state.zoneTouched) {
           state.zone = state.sug && state.sug.conf === 'high' ? state.sug.zone : null;
@@ -826,12 +826,12 @@ function buildXlsx(trips){
     clearTimeout(fromTimer);
     var res = $('#fromResults');
     if (q.length < 2) { res.innerHTML = ''; return; }
-    res.innerHTML = '<div class="hint" style="padding:8px">بدوّر على "' + esc(q) + '"…</div>';
+    res.innerHTML = '<div class="hint" style="padding:8px">جارٍ البحث عن "' + esc(q) + '"…</div>';
     fromTimer = setTimeout(function () {
       var seq = ++fromSeq;
       geocode(q).then(function (list) {
         if (seq !== fromSeq) return;
-        if (!list.length) { res.innerHTML = '<div class="hint" style="padding:8px">مفيش نتيجة للاسم ده. جرّبي اسم تاني.</div>'; return; }
+        if (!list.length) { res.innerHTML = '<div class="hint" style="padding:8px">لا نتيجة لهذا الاسم. جرّبي اسمًا آخر.</div>'; return; }
         res.innerHTML = list.map(resRowHtml).join('');
         $$('#fromResults .res').forEach(function (b) {
           b.onclick = function () {
@@ -853,7 +853,7 @@ function buildXlsx(trips){
     if (!q) { res.innerHTML = ''; $('#toHint').hidden = true; return; }
     /* what she types can always be added as it is */
     var addRow = '<button type="button" class="res add-row" data-add="1"><span class="res-ic">＋</span>'
-      + '<span class="res-t"><b>إضافة «' + esc(q) + '»</b><span>زي ما هي، من غير مكان على الخريطة</span></span></button>';
+      + '<span class="res-t"><b>إضافة «' + esc(q) + '»</b><span>كما هي، بدون موقع على الخريطة</span></span></button>';
     res.innerHTML = addRow;
     var wireAdd = function () {
       $$('#toResults .add-row').forEach(function (b) { b.onclick = function () { addToPlace({ name: q, lat: null, lon: null }); }; });
@@ -864,7 +864,7 @@ function buildXlsx(trips){
       var seq = ++toSeq;
       geocodeAny(q).then(function (list) {
         if (seq !== toSeq) return;
-        if (!list.length) { $('#toHint').hidden = false; $('#toHint').textContent = 'مفيش مكان بالاسم ده على الخريطة — تقدري تضيفيه زي ما هو.'; return; }
+        if (!list.length) { $('#toHint').hidden = false; $('#toHint').textContent = 'لا يوجد مكان بهذا الاسم على الخريطة — يمكنك إضافته كما هو.'; return; }
         $('#toHint').hidden = true;
         res.innerHTML = addRow + list.map(resRowHtml).join('');
         wireAdd();
@@ -942,7 +942,7 @@ function buildXlsx(trips){
     if (!el) return;
     el.addEventListener('blur', function () {
       var v = normTime(el.value);
-      if (el.value.trim() && !v) { toast('الوقت بالشكل 24 ساعة، مثال 07:30'); el.value = ''; return; }
+      if (el.value.trim() && !v) { toast('الوقت بنظام 24 ساعة، مثال 07:30'); el.value = ''; return; }
       el.value = v;
       if (sel === '#fReturnTime') renderLegs();
     });
@@ -1000,7 +1000,7 @@ function buildXlsx(trips){
     var hasApi = !!api, fnType = api ? typeof api.select : 'none';
     if (!hasApi || fnType !== 'function') {
       setPickDiag(PICK_VER + ' · contacts: ' + (hasApi ? 'yes' : 'no') + ' · select: ' + fnType + ' · secure: ' + (window.isSecureContext ? 'yes' : 'no'));
-      showPickHint('الاختيار من جهات الاتصال مش متاح على المتصفح ده — اكتبي الرقم بإيدك.');
+      showPickHint('الاختيار من جهات الاتصال غير متاح على هذا المتصفح — اكتبي الرقم يدويًا.');
       return;
     }
 
@@ -1013,7 +1013,7 @@ function buildXlsx(trips){
     } catch (e) {
       endPick();
       setPickDiag(PICK_VER + ' · threw ' + errName(e) + ': ' + errMsg(e));
-      showPickHint('المتصفح رفض يفتح جهات الاتصال — اكتبي الرقم بإيدك.');
+      showPickHint('رفض المتصفح فتح جهات الاتصال — اكتبي الرقم يدويًا.');
       return;
     }
     setPickDiag(PICK_VER + ' · opened, waiting for the sheet…');
@@ -1040,7 +1040,7 @@ function buildXlsx(trips){
         try { localStorage.setItem('a17_last_pick', JSON.stringify(c).slice(0, 500)); } catch (e) {}
         setPickDiag(PICK_VER + ' · ' + n + ' back · tel[0] · name: ' + (nm || '—') + ' · no number on this contact');
         if (nm) { state.driverName = nm; applyDriverFields(); }
-        showPickHint('جهة الاتصال دي مفيهاش رقم متسجل — اكتبي الرقم بإيدك.');
+        showPickHint('جهة الاتصال هذه لا تحتوي على رقم مسجّل — اكتبي الرقم يدويًا.');
         return;
       }
       var digits = normPhone(tel);
@@ -1054,13 +1054,13 @@ function buildXlsx(trips){
       var wrote = !!(el && !el.disabled && el.value === digits);
       setPickDiag(PICK_VER + ' · ' + n + ' back · tel[' + telArr.length + ']: ' + (rawFirst || '—')
         + ' · name: ' + (nm || '—') + ' · wrote: ' + (wrote ? digits : 'no'));
-      if (!digits) showPickHint('الرقم اللي في جهة الاتصال مش مقروء — اكتبي الرقم بإيدك.');
-      else if (!wrote) showPickHint('الرقم اتقرأ بس الخانة مش بتقبل كتابة — اكتبيه بإيدك.');
+      if (!digits) showPickHint('الرقم في جهة الاتصال غير مقروء — اكتبي الرقم يدويًا.');
+      else if (!wrote) showPickHint('تمت قراءة الرقم لكن الحقل لا يقبل الكتابة — اكتبيه يدويًا.');
     }).catch(function (err) {
       endPick();
       setPickDiag(PICK_VER + ' · error ' + errName(err) + (errMsg(err) ? ': ' + errMsg(err) : ''));
       try { localStorage.setItem('a17_pick_error', errName(err) + ': ' + errMsg(err)); } catch (e) {}
-      if (errName(err) !== 'AbortError') showPickHint('جهات الاتصال مقفولة أو مش متاحة — اكتبي الرقم بإيدك.');
+      if (errName(err) !== 'AbortError') showPickHint('جهات الاتصال مقفلة أو غير متاحة — اكتبي الرقم يدويًا.');
     });
   }
 
@@ -1103,27 +1103,27 @@ function buildXlsx(trips){
     pickAutoDone = false;
     renderType(); renderLegs(); renderVehicleChips();
     applyTypeMode();
-    var isDriverRole = state.me && state.me.role === 'driver';
+    var isDriverRole = state.me && (state.me.role === 'driver' || state.me.role === 'ahmed');
     lockFields(state.priceOnly || isDriverRole);
     if (isDriverRole) {
       $('#fDriverName').disabled = false; $('#fDriverName').classList.remove('locked');
       $('#fDriver').disabled = false; $('#fDriver').classList.remove('locked');
       var pbDrv = $('#btnPickContact');
       if (pbDrv) { pbDrv.hidden = !contactsSupported(); pbDrv.disabled = false; }
-      $('#formTitle').textContent = 'بيانات السواق';
-      $('#btnSave').textContent = 'حفظ اسم ورقم السواق';
+      $('#formTitle').textContent = 'بيانات السائق';
+      $('#btnSave').textContent = 'حفظ اسم ورقم السائق';
     }
     /* on a phone without the contacts API (iPhone Safari, older Android) say so
        once instead of leaving her wondering where the picker went */
     var phoneish = (navigator.maxTouchPoints > 0) && Math.min(window.innerWidth || 999, (window.screen && screen.width) || 999) <= 820;
     if (!contactsSupported() && phoneish && $('#fDriver') && !$('#fDriver').disabled) {
-      showPickHint('الاختيار من جهات الاتصال مش متاح على المتصفح ده — اكتبي الرقم بإيدك.');
+      showPickHint('الاختيار من جهات الاتصال غير متاح على هذا المتصفح — اكتبي الرقم يدويًا.');
     }
     var note = $('#formNote');
     if (note) {
       if (isDriverRole) {
         note.hidden = false;
-        note.textContent = 'بتعدّل اسم ورقم السواق بس. باقي بيانات الرحلة مقفولة ومش بتتغير من هنا.';
+        note.textContent = 'تعدّلين اسم ورقم السائق فقط. بقية بيانات الرحلة مقفلة ولا تتغير من هنا.';
       } else {
         note.hidden = true;
         note.textContent = '';
@@ -1140,9 +1140,12 @@ function buildXlsx(trips){
     openSheet('#sheetForm');
   }
   function lockFields(on) {
-    ['#fDate', '#fTime', '#fReturnTime', '#fHotel', '#fDriver', '#fDriverName', '#fFromSearch', '#fTo'].forEach(function (sel) {
+    var base = ['#fDate', '#fTime', '#fReturnTime', '#fHotel', '#fDriver', '#fDriverName', '#fFromSearch', '#fTo'];
+    if (!state.priceOnly) base = base.concat(['#fPrice', '#fCollectAmount', '#fCollectBy']);
+    base.forEach(function (sel) {
       var el = $(sel); if (!el) return; el.disabled = on; el.classList.toggle('locked', on);
     });
+    if (state.priceOnly) { var pf = $('#fPrice'); if (pf) { pf.disabled = false; pf.classList.remove('locked'); } }
     /* the pick button only belongs where the number can actually be written */
     var pb = $('#btnPickContact');
     if (pb) { pb.hidden = on || !contactsSupported(); pb.disabled = on; }
@@ -1167,23 +1170,25 @@ function buildXlsx(trips){
 
   function saveForm() {
     /* the driver-details role saves exactly two fields and nothing else */
-    if (state.me && state.me.role === 'driver') {
-      if (!state.editId) { toast('مش مسموح'); return; }
-      api('PATCH', '/trips/' + state.editId, {
+    if (state.me && (state.me.role === 'driver' || state.me.role === 'ahmed')) {
+      if (!state.editId) { toast('غير مسموح'); return; }
+      var drvId = state.editId;
+      api('PATCH', '/trips/' + drvId, {
         driverName: String(state.driverName == null ? '' : state.driverName).trim(),
         driver: String(state.driverPhone == null ? '' : state.driverPhone).trim()
-      }).then(function () {
+      }).then(function (r) {
         closeSheet('#sheetForm'); state.editId = null;
-        return refresh();
-      }).then(function () { toast('اتحفظ'); }).catch(function (e) { toast(e.message); });
+        return refresh().then(function () { return r; });
+      }).then(function (r) { toast('تم الحفظ'); offerWhatsApp(pickSaved(r, drvId)); }).catch(function (e) { toast(e.message); });
       return;
     }
     if (state.priceOnly) {
       var p = $('#fPrice').value === '' ? null : Number($('#fPrice').value);
-      api('PATCH', '/trips/' + state.editId, { price: p }).then(function () {
+      var prId = state.editId;
+      api('PATCH', '/trips/' + prId, { price: p }).then(function (r) {
         closeSheet('#sheetForm'); state.priceOnly = false; state.editId = null;
-        return refresh();
-      }).then(function () { toast('السعر اتحفظ'); }).catch(function (e) { toast(e.message); });
+        return refresh().then(function () { return r; });
+      }).then(function (r) { toast('تم حفظ السعر'); offerWhatsApp(pickSaved(r, prId)); }).catch(function (e) { toast(e.message); });
       return;
     }
     var body = {
@@ -1212,14 +1217,15 @@ function buildXlsx(trips){
     if (!body.time) missing.push('الوقت');
     if (!body.type) missing.push('نوع الرحلة');
     if (!body.hotel) missing.push(state.type === 'أوفر داي' ? 'المكان في «إلى»' : 'اسم الفندق');
-    if (!body.vehicle) missing.push('نوع العربية');
+    if (!body.vehicle) missing.push('نوع المركبة');
     if (!body.legs) missing.push('عدد الفردات');
     if (missing.length) { toast('ناقص: ' + missing.join('، ')); return; }
-    var req = state.editId ? api('PATCH', '/trips/' + state.editId, body) : api('POST', '/trips', body);
-    req.then(function () {
+    var fullId = state.editId;
+    var req = fullId ? api('PATCH', '/trips/' + fullId, body) : api('POST', '/trips', body);
+    req.then(function (r) {
       closeSheet('#sheetForm'); state.editId = null;
-      return refresh();
-    }).then(function () { toast('اتحفظ'); }).catch(function (e) { toast(e.message); });
+      return refresh().then(function () { return r; });
+    }).then(function (r) { toast('تم الحفظ'); offerWhatsApp(pickSaved(r, fullId)); }).catch(function (e) { toast(e.message); });
   }
 
   /* ---------- detail ---------- */
@@ -1239,57 +1245,56 @@ function buildXlsx(trips){
     var toNames = (t.toPlaces || []).map(function (p) { return p.name; }).filter(Boolean);
     if (!toNames.length && t.toPlace && t.toPlace.name) toNames = [t.toPlace.name];
     if (toNames.length) row('إلى', esc(toNames.join(' + ')));
-    row('نوع العربية', esc(t.vehicle || '—'));
+    row('نوع المركبة', esc(t.vehicle || '—'));
     row('عدد الفردات', Number(t.legs) === 2 ? 'فردتان' : 'فردة');
-    row('اسم السواق', esc(t.driverName || '—'));
-    row('رقم السواق', t.driver ? '<a href="tel:' + esc(t.driver) + '" style="color:var(--brand);text-decoration:none">' + esc(t.driver) + '</a>' : '—');
-    if (state.moneyVisible) row('السعر', t.price == null ? '<span style="color:var(--ink3)">لسه من غير سعر</span>' : esc(money(t.price)) + ' ج.م');
+    row('اسم السائق', esc(t.driverName || '—'));
+    row('رقم السائق', t.driver ? '<a href="tel:' + esc(t.driver) + '" style="color:var(--brand);text-decoration:none">' + esc(t.driver) + '</a>' : '—');
+    if (state.moneyVisible) row('السعر', t.price == null ? '<span style="color:var(--ink3)">بدون سعر بعد</span>' : esc(money(t.price)) + ' ج.م');
     if (t.collectAmount != null) row('التحصيل', esc(money(t.collectAmount)) + ' ' + esc(curLabel(t.collectCurrency)) + (t.collectBy ? ' — ' + esc(t.collectBy) : ''));
     if (t.type !== 'أوفر داي') {
       row('المسافة من الغردقة', t.distKm != null ? nkm(t.distKm) + ' كم' : '—');
     }
-    row('اتضافت', esc(fmtDateTime(t.createdAt)) + ' — ' + esc(t.createdBy || ''));
+    row('أُضيفت', esc(fmtDateTime(t.createdAt)) + ' — ' + esc(t.createdBy || ''));
     if (t.updatedAt && (t.history || []).length > 1) row('آخر تعديل', esc(fmtDateTime(t.updatedAt)) + ' — ' + esc(t.updatedBy || ''));
     var hist = (t.history || []).slice().reverse().map(function (e) {
       var what;
-      if (e.act === 'create') what = 'الرحلة اتضافت';
-      else if (e.act === 'cancel') what = 'الرحلة اتلغت';
-      else if (e.act === 'depart') what = 'الرحلة طلعت';
-      else if (e.act === 'restore') what = 'الرحلة رجعت شغالة';
-      else what = 'اتعدّل: ' + ((e.fields && e.fields.length) ? e.fields.join('، ') : '—');
+      if (e.act === 'create') what = 'أُضيفت الرحلة';
+      else if (e.act === 'cancel') what = 'أُلغيت الرحلة';
+      else if (e.act === 'depart') what = 'انطلقت الرحلة';
+      else if (e.act === 'restore') what = 'أُعيدت الرحلة إلى العمل';
+      else what = 'عُدّل: ' + ((e.fields && e.fields.length) ? e.fields.join('، ') : '—');
       return '<div class="hist-row' + (e.act === 'create' ? ' dim' : '') + '"><span class="hist-dot"></span><div class="hist-b"><b>' + esc(what) + '</b><span>' + esc(fmtDateTime(e.at)) + ' · ' + esc(e.by || '') + '</span></div></div>';
     }).join('');
     $('#detailBody').innerHTML =
-      (cn ? '<div class="cancel-banner">الرحلة دي ملغية — ' + esc(t.cancelledBy || '') + ' · ' + esc(fmtDateTime(t.cancelledAt)) + '</div>' : '')
+      (cn ? '<div class="cancel-banner">هذه الرحلة ملغية — ' + esc(t.cancelledBy || '') + ' · ' + esc(fmtDateTime(t.cancelledAt)) + '</div>' : '')
       + '<div class="detail-hero"><h3>' + esc(t.hotel || '—') + '</h3>'
       + '<p>' + esc(fmtDate(t.date)) + ' · ' + esc(t.time || '') + (t.returnTime ? ' ← ' + esc(t.returnTime) : '') + ' · ' + esc(t.type || '') + '</p>'
       + (state.moneyVisible ? (t.price == null ? '<div class="amt" style="font-size:18px;opacity:.85">بدون سعر</div>' : '<div class="amt">' + money(t.price) + ' <span style="font-size:13px;font-weight:500">ج.م</span></div>') : '<div class="amt" style="font-size:18px;opacity:.75">المبلغ مخفي</div>')
       + '</div>'
       + '<div class="card" style="padding:4px 14px">' + rows + '</div>'
-      + '<div class="card"><p class="card-t">سجل التعديلات</p><div class="hist">' + (hist || '<p class="hint" style="margin:0">لسه مفيش تعديلات.</p>') + '</div></div>';
+      + '<div class="card"><p class="card-t">سجل التعديلات</p><div class="hist">' + (hist || '<p class="hint" style="margin:0">لا توجد تعديلات بعد.</p>') + '</div></div>';
 
     var role = state.me ? state.me.role : '';
     var foot = '';
-    if (role === 'ahmed') foot = '<p class="hint" style="margin:0;text-align:center;width:100%">عرض بس. أي تعديل بيبان في سجل التعديلات.</p>';
-    else if (role === 'driver') foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">اسم ورقم السواق</button>';
+    if (role === 'ahmed' || role === 'driver') foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">اسم ورقم السائق</button>';
     else if (role === 'owner') foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">تعديل السعر</button>';
     else foot = '<button class="btn btn-soft" id="btnEdit" style="flex:1">تعديل</button>'
-      + '<button class="btn btn-ghost" id="btnDeparted">' + (t.departedAt ? 'طلعت ✓' : 'طلعت') + '</button>'
+      + '<button class="btn btn-ghost" id="btnDeparted">' + (t.departedAt ? 'انطلقت ✓' : 'انطلقت') + '</button>'
       + '<button class="btn btn-ghost" id="btnCancelTrip" style="color:#b91c1c;border-color:#fecaca">' + (cn ? 'إرجاع' : 'إلغاء') + '</button>';
     $('#detailFoot').innerHTML = foot;
     var be = $('#btnEdit');
     if (be) be.onclick = function () { closeSheet('#sheetDetail'); setTimeout(function () { openForm(t, role === 'owner' ? { priceOnly: true } : undefined); }, 200); };
     var bc = $('#btnCancelTrip');
     if (bc) bc.onclick = function () {
-      if (!cn && !confirm('تلغي الرحلة دي؟ هتفضل ظاهرة ومعلّمة «ملغية».')) return;
+      if (!cn && !confirm('هل تلغين هذه الرحلة؟ ستبقى ظاهرة ومعلّمة «ملغية».')) return;
       api('POST', '/trips/' + t.id + (cn ? '/restore' : '/cancel')).then(function () { closeSheet('#sheetDetail'); return refresh(); })
-        .then(function () { toast(cn ? 'الرحلة رجعت شغالة' : 'الرحلة اتلغت'); }).catch(function (e) { toast(e.message); });
+        .then(function () { toast(cn ? 'أُعيدت الرحلة إلى العمل' : 'أُلغيت الرحلة'); }).catch(function (e) { toast(e.message); });
     };
     var bd = $('#btnDeparted');
     if (bd) bd.onclick = function () {
-      if (!confirm('تسجّلي إن الرحلة دي طلعت؟ هيتبعت تنبيه لأحمد.')) return;
+      if (!confirm('هل تسجّلين أن هذه الرحلة انطلقت؟ سيُرسل تنبيه إلى أحمد.')) return;
       api('POST', '/trips/' + t.id + '/depart').then(function () { closeSheet('#sheetDetail'); return refresh(); })
-        .then(function () { toast('اتسجل إن الرحلة طلعت'); }).catch(function (e) { toast(e.message); });
+        .then(function () { toast('تم تسجيل أن الرحلة انطلقت'); }).catch(function (e) { toast(e.message); });
     };
     openSheet('#sheetDetail');
   }
@@ -1377,14 +1382,14 @@ function buildXlsx(trips){
     dot.style.display = n ? 'grid' : 'none';
   }
   function alertMeta(a) {
-    if (a.kind === 'cancel') return { t: 'رحلة اتلغت', c: '#dc2626', ic: '✕' };
-    if (a.kind === 'restore') return { t: 'رحلة رجعت شغالة', c: '#0f766e', ic: '↺' };
-    if (a.kind === 'depart') return { t: 'رحلة طلعت', c: '#0284c7', ic: '↗' };
+    if (a.kind === 'cancel') return { t: 'أُلغيت رحلة', c: '#dc2626', ic: '✕' };
+    if (a.kind === 'restore') return { t: 'أُعيدت رحلة إلى العمل', c: '#0f766e', ic: '↺' };
+    if (a.kind === 'depart') return { t: 'انطلقت رحلة', c: '#0284c7', ic: '↗' };
     return { t: 'تنبيه', c: '#5c6f7a', ic: '•' };
   }
   function renderAlerts() {
     var w = $('#alertsList'); if (!w) return;
-    if (!state.alerts.length) { w.innerHTML = '<p class="hint" style="text-align:center;margin:24px 0">مفيش تنبيهات لسه.</p>'; return; }
+    if (!state.alerts.length) { w.innerHTML = '<p class="hint" style="text-align:center;margin:24px 0">لا توجد تنبيهات بعد.</p>'; return; }
     w.innerHTML = state.alerts.map(function (a) {
       var m = alertMeta(a);
       return '<div class="card" style="padding:12px;margin-bottom:8px"><div style="display:flex;gap:9px;align-items:flex-start">'
@@ -1392,7 +1397,7 @@ function buildXlsx(trips){
         + '<div style="flex:1;min-width:0"><b style="font-size:13px;color:' + m.c + '">' + m.t + '</b>'
         + '<div style="font-size:12.5px;font-weight:700;margin-top:2px">' + esc(a.hotel || '—') + '</div>'
         + '<div style="font-size:12px;color:var(--ink2);margin-top:4px;font-weight:700">' + esc(a.time || '--:--') + (a.returnTime ? ' ← ' + esc(a.returnTime) : '') + ' · ' + esc(a.vehicle || '—') + ' · ' + (Number(a.legs) === 2 ? 'فردتان' : 'فردة') + (a.type ? ' · ' + esc(a.type) : '') + (a.zone ? ' · ' + esc(ZONE_LABEL[a.zone] || a.zone) : '') + '</div>'
-        + '<div style="font-size:12px;color:var(--ink2);margin-top:2px">السواق: ' + (a.driver ? '<a href="tel:' + esc(a.driver) + '" style="color:var(--brand);text-decoration:none;font-weight:700">' + esc(a.driver) + '</a>' : '<span style="color:var(--ink3)">مش مسجل</span>') + (a.driverName ? ' · ' + esc(a.driverName) : '') + '</div>'
+        + '<div style="font-size:12px;color:var(--ink2);margin-top:2px">السائق: ' + (a.driver ? '<a href="tel:' + esc(a.driver) + '" style="color:var(--brand);text-decoration:none;font-weight:700">' + esc(a.driver) + '</a>' : '<span style="color:var(--ink3)">غير مسجّل</span>') + (a.driverName ? ' · ' + esc(a.driverName) : '') + '</div>'
         + '<div style="font-size:11px;color:var(--ink3);margin-top:3px">' + esc(a.date || '') + ' · ' + esc(fmtDateTime(a.at)) + (a.by ? ' · ' + esc(a.by) : '') + '</div>'
         + '</div></div></div>';
     }).join('');
@@ -1404,7 +1409,7 @@ function buildXlsx(trips){
     var cur = c.byCurrency || [], by = c.byCollector || [];
     var html = '<div class="card" style="margin-top:12px"><p class="card-t">التحصيلات</p>';
     if (!cur.length) {
-      html += '<p class="hint" style="margin:0">لسه محدش سجّل تحصيل. الأوبريشن بيسجله مع كل رحلة.</p></div>';
+      html += '<p class="hint" style="margin:0">لم يسجّل أحد تحصيلًا بعد. الأوبريشن يسجّله مع كل رحلة.</p></div>';
       w.innerHTML = html;
       return;
     }
@@ -1413,7 +1418,7 @@ function buildXlsx(trips){
       html += '<div class="dl"><span>' + esc(curLabel(x.currency)) + ' · ' + x.count + (x.count === 1 ? ' رحلة' : ' رحلات') + '</span>'
         + '<b>' + esc(money(x.total)) + ' ' + esc(curLabel(x.currency)) + '</b></div>';
     });
-    html += '<p class="card-sub" style="margin-top:14px">حسب اللي حصّل</p>';
+    html += '<p class="card-sub" style="margin-top:14px">حسب من حصّل</p>';
     by.forEach(function (p) {
       html += '<div class="coll-who"><b>' + esc(p.name) + '</b><span>' + p.count + (p.count === 1 ? ' رحلة' : ' رحلات') + '</span></div>';
       p.byCurrency.forEach(function (x) {
@@ -1425,17 +1430,17 @@ function buildXlsx(trips){
   }
 
   function subscribePush() {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) { toast('الموبايل ده مش بيدعم الإشعارات'); return; }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) { toast('هذا الهاتف لا يدعم الإشعارات'); return; }
     api('GET', '/push/key').then(function (k) {
-      if (!k.key) { toast('الإشعارات مش متظبطة على السيرفر'); return; }
+      if (!k.key) { toast('الإشعارات غير مهيّأة على الخادم'); return; }
       return navigator.serviceWorker.register('/sw.js').then(function () {
         return navigator.serviceWorker.ready;
       }).then(function (reg) {
         return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64(k.key) });
       }).then(function (sub) {
         return api('POST', '/push/subscribe', sub.toJSON ? sub.toJSON() : sub);
-      }).then(function () { toast('الإشعارات اتشغلت على الموبايل ده'); });
-    }).catch(function (e) { toast('مش قادر أشغّل الإشعارات'); });
+      }).then(function () { toast('تم تشغيل الإشعارات على هذا الهاتف'); });
+    }).catch(function (e) { toast('تعذّر تشغيل الإشعارات'); });
   }
   function urlBase64(s) {
     var p = '='.repeat((4 - s.length % 4) % 4);
@@ -1452,8 +1457,8 @@ function buildXlsx(trips){
     var lock = $('#accLock'), body = $('#accBody'), t = $('#accLockTitle'), tx = $('#accLockText'), btn = $('#btnAccAction');
     if (role === 'ops' || !role) {
       lock.hidden = false; body.hidden = true;
-      t.textContent = 'الصفحة دي مش لك';
-      tx.textContent = 'صفحة الحسابات بين صاحبة الشغل وأحمد ١٧ بس.';
+      t.textContent = 'هذه الصفحة غير متاحة لك';
+      tx.textContent = 'صفحة الحسابات لصاحبة العمل وأحمد ١٧ فقط.';
       btn.hidden = true;
       return;
     }
@@ -1462,13 +1467,13 @@ function buildXlsx(trips){
     btn.hidden = false;
     btn.onclick = function () { openPinSheet(getPinHash() ? 'unlock' : 'set'); };
     if (!getPinHash()) {
-      t.textContent = 'اعملي باسورد لصفحة الحسابات';
-      tx.textContent = 'حطي باسورد انتي بس اللي تعرفيه، وهيتطلب منك كل مرة تفتحيها. (ده قفل إضافي على الموبايل فوق حسابك في التطبيق.)';
-      btn.textContent = 'اعملي الباسورد';
+      t.textContent = 'إنشاء كلمة مرور لصفحة الحسابات';
+      tx.textContent = 'ضعي كلمة مرور تعرفينها وحدك، وستُطلب منك في كل مرة تفتحينها. (هذا قفل إضافي على الهاتف فوق حسابك في التطبيق.)';
+      btn.textContent = 'إنشاء كلمة المرور';
     } else {
-      t.textContent = 'الصفحة مقفولة';
-      tx.textContent = 'ادخلي الباسورد اللي انتي حطيتيه.';
-      btn.textContent = 'افتحي بالباسورد';
+      t.textContent = 'الصفحة مقفلة';
+      tx.textContent = 'أدخلي كلمة المرور التي وضعتِها.';
+      btn.textContent = 'افتحي بكلمة المرور';
     }
   }
   var pinMode = 'unlock';
@@ -1477,12 +1482,12 @@ function buildXlsx(trips){
     $('#pinErr').classList.remove('show');
     $('#pin1').value = ''; $('#pin2').value = '';
     var isSet = mode === 'set';
-    $('#pinTitle').textContent = isSet ? 'باسورد جديد لصفحة الحسابات' : 'ادخلي باسورد الحسابات';
-    $('#pinHint').textContent = isSet ? 'اختاري باسورد (٤ أرقام أو أكتر).' : 'الباسورد اللي حطيتيه.';
+    $('#pinTitle').textContent = isSet ? 'كلمة مرور جديدة لصفحة الحسابات' : 'أدخلي كلمة مرور الحسابات';
+    $('#pinHint').textContent = isSet ? 'اختاري كلمة مرور (٤ أرقام أو أكثر).' : 'كلمة المرور التي وضعتِها.';
     $('#pin2Wrap').hidden = !isSet;
     $('#btnPinGo').textContent = isSet ? 'حفظ وفتح' : 'فتح';
     $('#btnForgotPin').hidden = isSet || !getPinHash();
-    $('#pinNote').textContent = 'ده قفل على الموبايل ده. الحماية الحقيقية بقت من حسابك في السيرفر.';
+    $('#pinNote').textContent = 'هذا قفل على هذا الهاتف. الحماية الحقيقية أصبحت من حسابك على الخادم.';
     openSheet('#sheetPin');
   }
   function submitPin() {
@@ -1490,11 +1495,11 @@ function buildXlsx(trips){
     err.classList.remove('show');
     if (pinMode === 'set') {
       if (v.length < 4) { err.textContent = '٤ أرقام على الأقل'; err.classList.add('show'); return; }
-      if (v !== $('#pin2').value.trim()) { err.textContent = 'الباسوردين مش زي بعض'; err.classList.add('show'); return; }
-      savePinHash(v); accUnlocked = true; closeSheet('#sheetPin'); renderAccGate(); renderAcc(); renderMonthGate(); if (!$('#pageMonth').hidden) renderMonth(); toast('الباسورد اتحفظ'); return;
+      if (v !== $('#pin2').value.trim()) { err.textContent = 'كلمتا المرور غير متطابقتين'; err.classList.add('show'); return; }
+      savePinHash(v); accUnlocked = true; closeSheet('#sheetPin'); renderAccGate(); renderAcc(); renderMonthGate(); if (!$('#pageMonth').hidden) renderMonth(); toast('تم حفظ كلمة المرور'); return;
     }
-    if (hashPin(v) !== getPinHash()) { err.textContent = 'الباسورد غلط'; err.classList.add('show'); $('#pin1').value = ''; return; }
-    accUnlocked = true; closeSheet('#sheetPin'); renderAccGate(); renderAcc(); renderMonthGate(); if (!$('#pageMonth').hidden) renderMonth(); toast('اتفتحت');
+    if (hashPin(v) !== getPinHash()) { err.textContent = 'كلمة المرور غير صحيحة'; err.classList.add('show'); $('#pin1').value = ''; return; }
+    accUnlocked = true; closeSheet('#sheetPin'); renderAccGate(); renderAcc(); renderMonthGate(); if (!$('#pageMonth').hidden) renderMonth(); toast('فُتحت');
   }
   function renderAcc() {
     if (!state.moneyVisible) return;
@@ -1516,7 +1521,7 @@ function buildXlsx(trips){
         html += '</section>';
       });
       if ((d.unpriced || []).length) {
-        html += '<section class="day"><div class="day-head"><div class="day-top"><div class="day-date"><b>رحلات من غير سعر</b><span>لسه محتاجة سعر منك</span></div>'
+        html += '<section class="day"><div class="day-head"><div class="day-top"><div class="day-date"><b>رحلات بدون سعر</b><span>لا يزال سعرها مطلوبًا منك</span></div>'
           + '<span class="sum-chip" style="background:#fef6e7;border-color:#fbe3b6;color:#b45309"><b>' + d.unpriced.length + '</b></span></div></div>';
         d.unpriced.forEach(function (t) {
           html += '<button class="trip" data-accid="' + esc(t.id) + '"><div class="t-time"><b>' + esc(t.time || '--:--') + '</b><span>' + esc(t.vehicle || '') + '</span></div>'
@@ -1526,7 +1531,7 @@ function buildXlsx(trips){
         });
         html += '</section>';
       }
-      if (!html) html = '<div class="empty" style="padding:28px 16px"><h3>لسه مفيش حسابات</h3><p>أول ما تحددي سعر لأي رحلة، هتظهر هنا لوحدها.</p></div>';
+      if (!html) html = '<div class="empty" style="padding:28px 16px"><h3>لا توجد حسابات بعد</h3><p>بمجرد تحديد سعر أي رحلة، ستظهر هنا تلقائيًا.</p></div>';
       $('#accLedger').innerHTML = html;
       renderAccCollect(d.collections);
       $$('#accLedger .trip').forEach(function (btn) {
@@ -1541,9 +1546,9 @@ function buildXlsx(trips){
 
   /* ---------- export ---------- */
   function exportXlsx() {
-    if (!state.moneyVisible) { toast('التصدير لصاحبة الشغل بس'); return; }
+    if (!state.moneyVisible) { toast('التصدير لصاحبة العمل فقط'); return; }
     var trips = state.trips.slice().sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
-    if (!trips.length) { toast('مفيش رحلات تتصدّر'); return; }
+    if (!trips.length) { toast('لا توجد رحلات للتصدير'); return; }
     try {
       var bytes = buildXlsx(trips);
       var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -1552,8 +1557,8 @@ function buildXlsx(trips){
       a.download = 'A17-trips-' + todayISO() + '.xlsx';
       document.body.appendChild(a); a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-      toast('الملف اتصدّر');
-    } catch (e) { toast('التصدير فشل'); }
+      toast('تم تصدير الملف');
+    } catch (e) { toast('فشل التصدير'); }
   }
 
   /* ---------- month view (owner / ahmed: it carries money) ---------- */
@@ -1579,13 +1584,13 @@ function buildXlsx(trips){
     btn.hidden = false;
     btn.onclick = function () { openPinSheet(getPinHash() ? 'unlock' : 'set'); };
     if (!getPinHash()) {
-      t.textContent = 'اعملي باسورد لصفحة الشهر';
-      tx.textContent = 'الصفحة دي فيها الأسعار والإجماليات، فبتتقفل بنفس باسورد الحسابات. حطيه مرة واحدة.';
-      btn.textContent = 'اعملي الباسورد';
+      t.textContent = 'إنشاء كلمة مرور لصفحة الشهر';
+      tx.textContent = 'هذه الصفحة تعرض الأسعار والإجماليات، لذلك تُقفل بكلمة مرور الحسابات نفسها. أدخليها مرة واحدة.';
+      btn.textContent = 'إنشاء كلمة المرور';
     } else {
-      t.textContent = 'الصفحة مقفولة';
-      tx.textContent = 'ادخلي باسورد الحسابات عشان تشوفي إجمالي الشهر.';
-      btn.textContent = 'افتحي بالباسورد';
+      t.textContent = 'الصفحة مقفلة';
+      tx.textContent = 'أدخلي كلمة مرور الحسابات لعرض إجمالي الشهر.';
+      btn.textContent = 'افتحي بكلمة المرور';
     }
   }
   function renderMonth() {
@@ -1609,14 +1614,14 @@ function buildXlsx(trips){
           + '<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></span>'
           + '</button></section>';
       });
-      if (!html) html = '<div class="empty" style="padding:28px 16px"><h3>الشهر ده لسه فاضي</h3><p>أول ما تدخلي رحلة في الشهر، هتظهر هنا بإجمالي يومها.</p></div>';
+      if (!html) html = '<div class="empty" style="padding:28px 16px"><h3>هذا الشهر فارغ حتى الآن</h3><p>بمجرد إدخال رحلة في الشهر، ستظهر هنا بإجمالي يومها.</p></div>';
       $('#monthList').innerHTML = html;
       $$('#monthList .mday').forEach(function (b) { b.onclick = function () { openDaySheet(b.dataset.day); }; });
-    }).catch(function (e) { toast(e.message || 'مش قادر أجيب الشهر'); });
+    }).catch(function (e) { toast(e.message || 'تعذّر جلب الشهر'); });
   }
   function openDaySheet(date) {
     $('#dayTitle').textContent = fmtDate(date);
-    $('#dayList').innerHTML = '<p class="hint" style="text-align:center;margin:18px 0">بيحمّل…</p>';
+    $('#dayList').innerHTML = '<p class="hint" style="text-align:center;margin:18px 0">جارٍ التحميل…</p>';
     $('#dayFoot').hidden = true;
     openSheet('#sheetDay');
     api('GET', '/trips?from=' + encodeURIComponent(date) + '&to=' + encodeURIComponent(date)).then(function (r) {
@@ -1638,15 +1643,15 @@ function buildXlsx(trips){
           + '<div class="t-price"><b>' + (t.price == null ? '—' : money(t.price)) + '</b><span>' + (t.price == null ? 'بدون سعر' : 'ج.م') + '</span></div>'
           + '</button></section>';
       });
-      $('#dayList').innerHTML = html || '<p class="hint" style="text-align:center;margin:18px 0">مفيش رحلات في اليوم ده.</p>';
+      $('#dayList').innerHTML = html || '<p class="hint" style="text-align:center;margin:18px 0">لا توجد رحلات في هذا اليوم.</p>';
       $('#dayTotal').textContent = money(total);
       $('#dayFoot').hidden = !list.length;
       $('#dayFoot').querySelector('span').textContent = unpriced
-        ? 'إجمالي اليوم (' + unpriced + ' رحلة بدون سعر مش محسوبة)'
+        ? 'إجمالي اليوم (' + unpriced + ' رحلة بدون سعر غير محسوبة)'
         : 'إجمالي اليوم';
       $$('#dayList .trip').forEach(function (b) { b.onclick = function () { closeSheet('#sheetDay'); openDetail(b.dataset.tripid); }; });
     }).catch(function () {
-      $('#dayList').innerHTML = '<p class="hint" style="text-align:center;margin:18px 0">مش قادر أجيب رحلات اليوم ده.</p>';
+      $('#dayList').innerHTML = '<p class="hint" style="text-align:center;margin:18px 0">تعذّر جلب رحلات هذا اليوم.</p>';
     });
   }
 
@@ -1663,6 +1668,96 @@ function buildXlsx(trips){
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  /* ---------- WhatsApp to the driver ---------- */
+  /* offered right after a trip with a driver name and number is saved; nothing is
+     sent until the person taps إرسال, and the same trip is never asked twice
+     unless its details change */
+  var WA_ROLES = { ahmed: 1, driver: 1 };   /* the two عم أحمد accounts only */
+  var WA_KEY = 'a17_wa_asked';
+
+  function waIntl(raw) {
+    var d = toAsciiDigits(raw).replace(/[^\d+]/g, '').replace(/\+/g, '');
+    if (!d) return '';
+    if (d.indexOf('00') === 0) d = d.slice(2);           /* 0020… -> 20…               */
+    if (/^0\d{10}$/.test(d)) return '20' + d.slice(1);    /* 01001234567 -> 201001234567 */
+    if (/^1\d{9}$/.test(d)) return '20' + d;              /* 1001234567  -> 201001234567 */
+    return d;                                             /* already international       */
+  }
+  function waValid(intl) { return /^\d{10,15}$/.test(intl); }
+
+  function waFrom(t) {
+    var list = [];
+    if (t.fromPlaces && t.fromPlaces.length) list = t.fromPlaces.map(function (p) { return p.name; });
+    else if (t.pickup) list = String(t.pickup).split(' + ');
+    return list.filter(function (x) { return x && String(x).trim(); });
+  }
+  function waTo(t) {
+    var list = [];
+    if (t.toPlaces && t.toPlaces.length) list = t.toPlaces.map(function (p) { return p.name; });
+    else if (t.toPlace && t.toPlace.name) list = [t.toPlace.name];
+    else if (t.hotel && t.type === 'أوفر داي') list = String(t.hotel).split(' + ');
+    return list.filter(function (x) { return x && String(x).trim(); });
+  }
+
+  function waText(t) {
+    var from = waFrom(t), to = waTo(t);
+    var lines = [];
+    lines.push('تشغيلة ALAMID Travel');
+    lines.push('التاريخ: ' + fmtDate(t.date) + (t.date ? ' ' + String(t.date).slice(0, 4) : ''));
+    lines.push('نوع الرحلة: ' + (t.type || '—'));
+    lines.push('من: ' + (from.length ? from.join('، ') : '—'));
+    lines.push('إلى: ' + (to.length ? to.join('، ') : '—'));
+    if (t.time) lines.push('وقت الذهاب: ' + t.time);
+    if (t.returnTime) lines.push('وقت العودة: ' + t.returnTime);
+    if (t.legs) lines.push('الفردات: ' + (Number(t.legs) === 2 ? 'فردتان' : 'فردة'));
+    if (t.driverName) lines.push('السائق: ' + t.driverName);
+    lines.push('');
+    lines.push('ALAMID Travel');
+    return lines.join('\n');
+  }
+
+  function waHash(t) {
+    var s = [t.date, t.type, waFrom(t).join('|'), waTo(t).join('|'), t.time, t.returnTime, t.legs, t.driverName, waIntl(t.driver)].join('~');
+    var h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    return 'h' + h.toString(36);
+  }
+
+  function pickSaved(r, id) {
+    var t = (r && r.trip) || null;
+    if (t && t.id) return t;
+    var found = id ? state.trips.filter(function (x) { return x.id === id; })[0] : null;
+    return found || t;
+  }
+
+  function offerWhatsApp(t) {
+    if (!t || !t.id) return;
+    if (!(state.me && WA_ROLES[state.me.role])) return;
+    var name = String(t.driverName == null ? '' : t.driverName).trim();
+    var phone = String(t.driver == null ? '' : t.driver).trim();
+    if (!name || !phone) return;                    /* no driver details: no question */
+    var intl = waIntl(phone), ok = waValid(intl);
+    var h = waHash(t), asked = {};
+    try { asked = JSON.parse(localStorage.getItem(WA_KEY) || '{}') || {}; } catch (e) { asked = {}; }
+    if (asked[t.id] === h) return;                  /* same trip, same details: ask once */
+    asked[t.id] = h;
+    try { localStorage.setItem(WA_KEY, JSON.stringify(asked)); } catch (e) {}
+    var text = waText(t);
+    $('#waWho').textContent = name + ' (' + phone + ')';
+    $('#waPreview').textContent = text;
+    var note = $('#waNote');
+    note.textContent = ok ? '' : 'رقم السائق غير مكتمل أو غير صالح للإرسال — عدّليه أولًا.';
+    note.classList.toggle('show', !ok);
+    var send = $('#waSend');
+    send.disabled = !ok;
+    send.onclick = function () {
+      if (!ok || !$('#sheetWa').classList.contains('open')) return;
+      closeSheet('#sheetWa');
+      window.open('https://wa.me/' + intl + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    };
+    openSheet('#sheetWa');
+  }
+
   /* ---------- wiring ---------- */
   function wire() {
     $('#loginBtn').onclick = doLogin;
@@ -1670,6 +1765,8 @@ function buildXlsx(trips){
     $('#logoutBtn').onclick = doLogout;
     $('#pushBtn').onclick = subscribePush;
     $('#btnAdd').onclick = function () { openForm(null); };
+    var waLater = $('#waLater');
+    if (waLater) waLater.onclick = function () { closeSheet('#sheetWa'); };
     $('#btnExport').onclick = exportXlsx;
     $('#btnExportTop').onclick = exportXlsx;
     $('#btnSave').onclick = saveForm;
@@ -1741,7 +1838,7 @@ function buildXlsx(trips){
     $('#btnPinGo').onclick = submitPin;
     $('#pin1').addEventListener('keydown', function (e) { if (e.key === 'Enter') { if (!$('#pin2Wrap').hidden) $('#pin2').focus(); else submitPin(); } });
     $('#pin2').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitPin(); });
-    $('#btnForgotPin').onclick = function () { if (!confirm('تمسحي الباسورد؟')) return; clearPinHash(); accUnlocked = false; closeSheet('#sheetPin'); renderAccGate(); };
+    $('#btnForgotPin').onclick = function () { if (!confirm('هل تحذفين كلمة المرور؟')) return; clearPinHash(); accUnlocked = false; closeSheet('#sheetPin'); renderAccGate(); };
     $('#btnChangePin').onclick = function () { openPinSheet('set'); };
     var imp = $('#importFile');
     if (imp) imp.onchange = function () {
@@ -1749,11 +1846,11 @@ function buildXlsx(trips){
       var rd = new FileReader();
       rd.onload = function () {
         var payload = null;
-        try { payload = JSON.parse(rd.result); } catch (e) { toast('الملف مش مقروء'); return; }
+        try { payload = JSON.parse(rd.result); } catch (e) { toast('الملف غير مقروء'); return; }
         var trips = payload.trips || payload;
-        if (!Array.isArray(trips)) { toast('الملف مش فيه رحلات'); return; }
+        if (!Array.isArray(trips)) { toast('الملف لا يحتوي على رحلات'); return; }
         api('POST', '/import', { trips: trips }).then(function (r) {
-          toast('اتضاف ' + r.added + ' رحلة، واتخطى ' + r.skipped);
+          toast('تمت إضافة ' + r.added + ' رحلة، وتم تخطي ' + r.skipped);
           return refresh();
         }).catch(function (e) { toast(e.message); });
       };
@@ -1766,7 +1863,7 @@ function buildXlsx(trips){
     });
     $('#monthPrev').onclick = function () { monthShift(-1); };
     $('#monthNext').onclick = function () { monthShift(1); };
-    $('#btnLockAcc').onclick = function () { accUnlocked = false; renderAccGate(); switchPage('ops'); toast('الصفحة اتقفلت'); };
+    $('#btnLockAcc').onclick = function () { accUnlocked = false; renderAccGate(); switchPage('ops'); toast('تم إغلاق الصفحة'); };
     $('#fDate').value = todayISO();
   }
 

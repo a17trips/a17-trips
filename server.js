@@ -91,7 +91,7 @@ function parseCookies(req) {
 }
 
 /* ---------------- helpers ---------------- */
-const ROLE_LABEL = { owner: 'صاحبة الشغل', ahmed: 'أحمد 17', ops: 'الأوبريشن', driver: 'أوبريشن عم أحمد' };
+const ROLE_LABEL = { owner: 'صاحبة العمل', ahmed: 'أحمد 17', ops: 'الأوبريشن', driver: 'أوبريشن عم أحمد' };
 const MONEY_VISIBLE = { owner: true, ahmed: true, ops: false, driver: false };
 const CAN_SEE_ALERTS = { owner: true, ahmed: true, ops: false, driver: false };
 const CAN_ADD_TRIP = { owner: false, ahmed: false, ops: true, driver: false };
@@ -183,7 +183,7 @@ function notify(alert) {
   webpush.setVapidDetails('mailto:owner@example.com', DATA.vapid.publicKey, DATA.vapid.privateKey);
   DATA.subs.forEach((sub) => {
     const payload = JSON.stringify({
-      title: alert.kind === 'cancel' ? 'رحلة اتلغت' : alert.kind === 'depart' ? 'رحلة طلعت' : 'تنبيه رحلة',
+      title: alert.kind === 'cancel' ? 'أُلغيت رحلة' : alert.kind === 'depart' ? 'انطلقت رحلة' : 'تنبيه رحلة',
       body: [alert.hotel, alert.returnTime ? (alert.time + ' ← ' + alert.returnTime) : alert.time, alert.vehicle, alert.driverName, alert.driver].filter(Boolean).join(' · '),
       tripId: alert.tripId,
     });
@@ -205,7 +205,7 @@ api['POST /api/login'] = async (req, res) => {
     DATA = await db.load();
     user = DATA.users.find((u) => u.email === email);
   }
-  if (!user || !checkPassword(b.password || '', user.pass)) return json(res, 401, { error: 'بيانات الدخول غلط' });
+  if (!user || !checkPassword(b.password || '', user.pass)) return json(res, 401, { error: 'بيانات الدخول غير صحيحة' });
   const token = newSession(user.id);
   const secure = (req.socket && req.socket.encrypted) || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' || process.env.SECURE_COOKIE === '1';
   json(res, 200, { ok: true, me: publicUser(user) }, {
@@ -233,7 +233,7 @@ api['GET /api/trips'] = async (req, res, user, params, query) => {
 };
 
 api['POST /api/trips'] = async (req, res, user) => {
-  if (!CAN_ADD_TRIP[user.role]) return json(res, 403, { error: 'مش مسموح' });
+  if (!CAN_ADD_TRIP[user.role]) return json(res, 403, { error: 'غير مسموح' });
   const b = await readBody(req);
   const t = {
     id: uid(),
@@ -274,13 +274,13 @@ api['POST /api/trips'] = async (req, res, user) => {
 
 api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
   const t = DATA.trips.find((x) => x.id === params.id);
-  if (!t) return json(res, 404, { error: 'الرحلة مش موجودة' });
-  if (user.role === 'ahmed') return json(res, 403, { error: 'عرض بس' });
+  if (!t) return json(res, 404, { error: 'الرحلة غير موجودة' });
   const b = await readBody(req);
-  if (user.role === 'driver') {
+  /* ahmed is read-only except for one thing: the driver's name and number */
+  if (user.role === 'driver' || user.role === 'ahmed') {
     const fields0 = [];
-    if ('driverName' in b && String(b.driverName || '') !== String(t.driverName || '')) { t.driverName = String(b.driverName || ''); fields0.push('اسم السواق'); }
-    if ('driver' in b && String(b.driver || '') !== String(t.driver || '')) { t.driver = String(b.driver || ''); fields0.push('رقم السواق'); }
+    if ('driverName' in b && String(b.driverName || '') !== String(t.driverName || '')) { t.driverName = String(b.driverName || ''); fields0.push('اسم السائق'); }
+    if ('driver' in b && String(b.driver || '') !== String(t.driver || '')) { t.driver = String(b.driver || ''); fields0.push('رقم السائق'); }
     if (fields0.length) {
       t.updatedAt = nowISO(); t.updatedBy = user.name;
       t.history = (t.history || []).concat([{ at: t.updatedAt, by: user.name, act: 'edit', fields: fields0 }]);
@@ -290,7 +290,7 @@ api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
   }
   const before = Object.assign({}, t);
   const fields = [];
-  const LABELS = { date: 'التاريخ', time: 'الوقت', returnTime: 'وقت العودة', type: 'نوع الرحلة', hotel: 'الفندق', zone: 'المنطقة', vehicle: 'نوع العربية', legs: 'عدد الفردات', driverName: 'اسم السواق', driver: 'رقم السواق', price: 'السعر', pickup: 'فنادق التجميع', collectAmount: 'التحصيل', collectCurrency: 'عملة التحصيل', collectBy: 'اللي حصّل' };
+  const LABELS = { date: 'التاريخ', time: 'الوقت', returnTime: 'وقت العودة', type: 'نوع الرحلة', hotel: 'الفندق', zone: 'المنطقة', vehicle: 'نوع المركبة', legs: 'عدد الفردات', driverName: 'اسم السائق', driver: 'رقم السائق', price: 'السعر', pickup: 'فنادق التجميع', collectAmount: 'التحصيل', collectCurrency: 'عملة التحصيل', collectBy: 'من حصّل' };
 
   if (user.role === 'owner') {
     // owner may change the price only
@@ -338,9 +338,9 @@ api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
 };
 
 api['POST /api/trips/:id/cancel'] = async (req, res, user, params) => {
-  if (user.role !== 'ops') return json(res, 403, { error: 'الإلغاء للأوبريشن بس' });
+  if (user.role !== 'ops') return json(res, 403, { error: 'الإلغاء للأوبريشن فقط' });
   const t = DATA.trips.find((x) => x.id === params.id);
-  if (!t) return json(res, 404, { error: 'الرحلة مش موجودة' });
+  if (!t) return json(res, 404, { error: 'الرحلة غير موجودة' });
   const at = nowISO();
   t.status = 'cancelled'; t.cancelledAt = at; t.cancelledBy = user.name;
   t.updatedAt = at; t.updatedBy = user.name;
@@ -352,9 +352,9 @@ api['POST /api/trips/:id/cancel'] = async (req, res, user, params) => {
 };
 
 api['POST /api/trips/:id/restore'] = async (req, res, user, params) => {
-  if (user.role !== 'ops') return json(res, 403, { error: 'الإرجاع للأوبريشن بس' });
+  if (user.role !== 'ops') return json(res, 403, { error: 'الإرجاع للأوبريشن فقط' });
   const t = DATA.trips.find((x) => x.id === params.id);
-  if (!t) return json(res, 404, { error: 'الرحلة مش موجودة' });
+  if (!t) return json(res, 404, { error: 'الرحلة غير موجودة' });
   const at = nowISO();
   t.status = 'active'; t.restoredAt = at; t.restoredBy = user.name;
   t.updatedAt = at; t.updatedBy = user.name;
@@ -364,9 +364,9 @@ api['POST /api/trips/:id/restore'] = async (req, res, user, params) => {
 };
 
 api['POST /api/trips/:id/depart'] = async (req, res, user, params) => {
-  if (user.role !== 'ops') return json(res, 403, { error: 'تسجيل «طلعت» للأوبريشن بس' });
+  if (user.role !== 'ops') return json(res, 403, { error: 'تسجيل «انطلقت» للأوبريشن فقط' });
   const t = DATA.trips.find((x) => x.id === params.id);
-  if (!t) return json(res, 404, { error: 'الرحلة مش موجودة' });
+  if (!t) return json(res, 404, { error: 'الرحلة غير موجودة' });
   const at = nowISO();
   t.departedAt = at; t.departedBy = user.name;
   t.updatedAt = at; t.updatedBy = user.name;
@@ -379,7 +379,7 @@ api['POST /api/trips/:id/depart'] = async (req, res, user, params) => {
 
 api['DELETE /api/trips/:id'] = async (req, res, user, params) => {
   /* nobody deletes a trip: a wrong entry is cancelled (stays visible, out of the totals) */
-  return json(res, 403, { error: 'الحذف مقفول. الرحلات بتتلغي وبتفضل ظاهرة' });
+  return json(res, 403, { error: 'الحذف مقفل. تُلغى الرحلات وتبقى ظاهرة' });
 };
 
 function pushAlert(kind, trip, by) {
@@ -396,12 +396,12 @@ function pushAlert(kind, trip, by) {
 }
 
 api['GET /api/alerts'] = async (req, res, user) => {
-  if (!CAN_SEE_ALERTS[user.role]) return json(res, 403, { error: 'مش لك' });
+  if (!CAN_SEE_ALERTS[user.role]) return json(res, 403, { error: 'غير متاح لك' });
   json(res, 200, { alerts: DATA.alerts });
 };
 
 api['GET /api/accounts'] = async (req, res, user, params, query) => {
-  if (!MONEY_VISIBLE[user.role]) return json(res, 403, { error: 'مش لك' });
+  if (!MONEY_VISIBLE[user.role]) return json(res, 403, { error: 'غير متاح لك' });
   const month = query.month || new Date().toISOString().slice(0, 7);
   const inMonth = DATA.trips.filter((t) => (t.date || '').slice(0, 7) === month);
   const active = inMonth.filter((t) => t.status !== 'cancelled');
@@ -446,7 +446,7 @@ api['GET /api/accounts'] = async (req, res, user, params, query) => {
 api['GET /api/month'] = async (req, res, user, params, query) => {
   /* per-day totals for one month: aggregates only, so a whole month never has to be
      shipped to the phone. Day details are loaded on tap from /api/trips?from=D&to=D */
-  if (!MONEY_VISIBLE[user.role]) return json(res, 403, { error: 'مش لك' });
+  if (!MONEY_VISIBLE[user.role]) return json(res, 403, { error: 'غير متاح لك' });
   const month = (query.month || new Date().toISOString().slice(0, 7)).slice(0, 7);
   const inMonth = DATA.trips.filter((t) => (t.date || '').slice(0, 7) === month);
   const days = {};
@@ -467,7 +467,7 @@ api['GET /api/month'] = async (req, res, user, params, query) => {
 
 api['GET /api/backup'] = async (req, res, user) => {
   /* her own copy: everything except the sign-in sessions (those can be re-created by signing in) */
-  if (user.role !== 'owner') return json(res, 403, { error: 'مش لك' });
+  if (user.role !== 'owner') return json(res, 403, { error: 'غير متاح لك' });
   const copy = Object.assign({}, DATA);
   delete copy.sessions;
   delete copy.sessionSecret;
@@ -503,7 +503,7 @@ function serveStatic(req, res, pathname) {
   const file = path.join(PUBLIC, path.normalize(p).replace(/^(\.\.[/\\])+/, ''));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end('no'); }
   fs.readFile(file, (err, buf) => {
-    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('مش موجود'); }
+    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('غير موجود'); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(buf);
   });
@@ -526,14 +526,14 @@ const server = http.createServer(async (req, res) => {
       const m = pathname.match(new RegExp('^' + p.replace(/:[a-zA-Z]+/g, '([^/]+)') + '$'));
       const params = {};
       (p.match(/:[a-zA-Z]+/g) || []).forEach((ph, i) => { params[ph.slice(1)] = decodeURIComponent(m[i + 1]); });
-      if (key !== 'POST /api/login' && !user) return json(res, 401, { error: 'لازم تسجّل دخول' });
+      if (key !== 'POST /api/login' && !user) return json(res, 401, { error: 'يجب تسجيل الدخول' });
       const query = Object.fromEntries(new URL(req.url, 'http://x').searchParams.entries());
       return await api[key](req, res, user, params, query);
     }
     serveStatic(req, res, pathname);
   } catch (e) {
     console.error(e);
-    json(res, 500, { error: 'حصل خطأ في السيرفر' });
+    json(res, 500, { error: 'حدث خطأ في الخادم' });
   }
 });
 
