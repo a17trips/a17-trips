@@ -454,10 +454,14 @@ function buildXlsx(trips){
 
   /* ---------- api ---------- */
   function api(method, path, body) {
+    var hdr = {};
+    if (body) hdr['Content-Type'] = 'application/json';
+    var who = actorName();
+    if (who) hdr['X-Actor'] = encodeURIComponent(who);
     return fetch('/api' + path, {
       method: method,
       credentials: 'same-origin',
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: (hdr['Content-Type'] || hdr['X-Actor']) ? hdr : undefined,
       body: body ? JSON.stringify(body) : undefined
     }).then(function (r) {
       if (r.status === 401) { showLogin(); throw new Error('auth'); }
@@ -471,10 +475,43 @@ function buildXlsx(trips){
   /* ---------- identity / auth ---------- */
   function showLogin() { $('#loginScreen').classList.add('show'); }
   function hideLogin() { $('#loginScreen').classList.remove('show'); }
+  /* ---------- who is using this phone ---------- */
+  /* the ops and driver accounts are shared between several people, so the phone
+     keeps a name for itself and every change carries it to the server */
+  var ACTOR_PREFIX = 'a17_actor:';
+  function actorKey() { return ACTOR_PREFIX + ((state.me && state.me.id) || 'anon'); }
+  function actorName() { try { return String(localStorage.getItem(actorKey()) || '').trim(); } catch (e) { return ''; } }
+  function setActorName(v) { try { localStorage.setItem(actorKey(), String(v || '').trim().slice(0, 40)); } catch (e) {} }
+  function actorRole() { return !!(state.me && (state.me.role === 'ops' || state.me.role === 'driver')); }
+
+  function askActor(force) {
+    if (!actorRole()) return;
+    var cur = actorName();
+    if (cur && !force) return;
+    $('#actorInp').value = cur;
+    $('#actorErr').classList.remove('show');
+    $('#actorHint').textContent = cur
+      ? 'هذا الاسم يُسجَّل مع كل تعديل من هذا الهاتف. غيّره إذا صار الهاتف عند شخص آخر.'
+      : 'حساب الأوبريشن مشترك: اكتب اسمك ليُسجَّل مع كل تعديل تعمله من هذا الهاتف.';
+    openSheet('#sheetActor');
+    setTimeout(function () { try { $('#actorInp').focus(); } catch (e) {} }, 350);
+  }
+  function saveActor() {
+    var v = String($('#actorInp').value || '').trim();
+    if (v.length < 2) { $('#actorErr').textContent = 'اكتب الاسم (حرفان على الأقل)'; $('#actorErr').classList.add('show'); return; }
+    setActorName(v);
+    closeSheet('#sheetActor');
+    renderIdentity();
+    toast('تم حفظ الاسم');
+  }
+
   function renderIdentity() {
     var me = state.me || {};
-    $('#uName').textContent = me.name || '—';
-    $('#idChip').title = me.roleLabel || '';
+    var who = actorRole() ? actorName() : '';
+    $('#uName').textContent = (me.name || '—') + (who ? ' · ' + who : '');
+    $('#idChip').title = who ? 'اضغط لتغيير الاسم' : (me.roleLabel || '');
+    var chip = $('#idChip');
+    if (chip) { chip.style.cursor = actorRole() ? 'pointer' : ''; }
     $('#uAv').textContent = (me.name || '•').trim().charAt(0);
     var hero = $('#heroCard'); if (hero) hero.hidden = !state.moneyVisible;
     $('#btnAdd').hidden = me.role !== 'ops';
@@ -494,7 +531,7 @@ function buildXlsx(trips){
     var err = $('#loginErr');
     err.classList.remove('show');
     api('POST', '/login', { email: email, password: pass }).then(function (j) {
-      state.me = j.me; accUnlocked = false; hideLogin(); renderIdentity(); switchPage('ops'); return refresh();
+      state.me = j.me; accUnlocked = false; hideLogin(); renderIdentity(); switchPage('ops'); askActor(false); return refresh();
     }).catch(function (e) {
       err.textContent = e.message === 'auth' ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة' : (e.message || 'تعذّر الدخول');
       err.classList.add('show');
@@ -537,7 +574,10 @@ function buildXlsx(trips){
     var q = ($('#q').value || '').trim().toLowerCase();
     var list = state.trips.slice();
     if (q) list = list.filter(function (t) {
-      return [t.hotel, t.driver, t.driverName, t.zone, t.type, t.vehicle, t.date].join(' ').toLowerCase().indexOf(q) >= 0;
+      var who = [t.createdBy, t.updatedBy, t.cancelledBy, t.departedBy]
+        .concat((t.history || []).map(function (e) { return e.by; }))
+        .filter(Boolean).join(' ');
+      return [t.hotel, t.driver, t.driverName, t.zone, t.type, t.vehicle, t.date, who].join(' ').toLowerCase().indexOf(q) >= 0;
     });
     var money_ok = state.moneyVisible;
     var sumMoney = 0, sumLegs = 0, daySet = {};
@@ -1765,6 +1805,10 @@ function buildXlsx(trips){
     $('#logoutBtn').onclick = doLogout;
     $('#pushBtn').onclick = subscribePush;
     $('#btnAdd').onclick = function () { openForm(null); };
+    $('#actorSave').onclick = saveActor;
+    $('#actorInp').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveActor(); } });
+    var chip = $('#idChip');
+    if (chip) chip.addEventListener('click', function () { if (actorRole()) askActor(true); });
     var waLater = $('#waLater');
     if (waLater) waLater.onclick = function () { closeSheet('#sheetWa'); };
     $('#btnExport').onclick = exportXlsx;
@@ -1870,7 +1914,7 @@ function buildXlsx(trips){
   /* ---------- boot ---------- */
   wire();
   api('GET', '/me').then(function (me) {
-    state.me = me; hideLogin(); renderIdentity(); return refresh();
+    state.me = me; hideLogin(); renderIdentity(); askActor(false); return refresh();
   }).catch(function () { showLogin(); });
 
   if ('serviceWorker' in navigator) {

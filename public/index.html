@@ -1409,6 +1409,28 @@ input,select{outline:none}
   </div>
 </div>
 
+<!-- ============ who is using this phone ============ -->
+<div class="sheet" id="sheetActor">
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet-panel small">
+    <div class="sheet-head">
+      <h2>اسمك</h2>
+      <button class="close-x" data-close="1" aria-label="إغلاق">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="hint" id="actorHint" style="margin-top:0"></p>
+      <div class="fld">
+        <label for="actorInp">الاسم</label>
+        <input class="inp" id="actorInp" placeholder="مثال: محمود" autocomplete="off" maxlength="40">
+      </div>
+      <p class="err" id="actorErr"></p>
+    </div>
+    <div class="sheet-foot"><button class="btn btn-primary" id="actorSave">حفظ الاسم</button></div>
+  </div>
+</div>
+
 <!-- ============ WhatsApp to the driver ============ -->
 <div class="sheet" id="sheetWa">
   <div class="sheet-bg" data-close="1"></div>

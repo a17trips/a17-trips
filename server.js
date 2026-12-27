@@ -219,6 +219,18 @@ api['POST /api/logout'] = async (req, res) => {
 };
 function publicUser(u) { return { id: u.id, name: u.name, role: u.role, roleLabel: ROLE_LABEL[u.role] }; }
 
+/* the ops and driver accounts are shared by more than one person: each phone keeps
+   a name and sends it with every change, so the log says who really did it.
+   Everyone else, and any request without the header, falls back to the account. */
+function actorOf(user, req) {
+  try {
+    const raw = decodeURIComponent(String((req.headers && req.headers['x-actor']) || ''))
+      .replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40);
+    if (raw && (user.role === 'ops' || user.role === 'driver')) return raw;
+  } catch (e) {}
+  return user.name;
+}
+
 api['GET /api/me'] = async (req, res, user) => json(res, 200, publicUser(user));
 
 api['GET /api/trips'] = async (req, res, user, params, query) => {
@@ -235,6 +247,7 @@ api['GET /api/trips'] = async (req, res, user, params, query) => {
 api['POST /api/trips'] = async (req, res, user) => {
   if (!CAN_ADD_TRIP[user.role]) return json(res, 403, { error: 'غير مسموح' });
   const b = await readBody(req);
+  const by = actorOf(user, req);
   const t = {
     id: uid(),
     date: b.date || '',
@@ -262,10 +275,10 @@ api['POST /api/trips'] = async (req, res, user) => {
     collectCurrency: normCurrency(b.collectCurrency),
     collectBy: String(b.collectBy || '').trim(),
     createdAt: nowISO(),
-    createdBy: user.name,
+    createdBy: by,
     updatedAt: nowISO(),
-    updatedBy: user.name,
-    history: [{ at: nowISO(), by: user.name, act: 'create' }],
+    updatedBy: by,
+    history: [{ at: nowISO(), by: by, act: 'create' }],
   };
   DATA.trips.push(t);
   await saveData();
@@ -276,14 +289,15 @@ api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
   const t = DATA.trips.find((x) => x.id === params.id);
   if (!t) return json(res, 404, { error: 'الرحلة غير موجودة' });
   const b = await readBody(req);
+  const by = actorOf(user, req);
   /* ahmed is read-only except for one thing: the driver's name and number */
   if (user.role === 'driver' || user.role === 'ahmed') {
     const fields0 = [];
     if ('driverName' in b && String(b.driverName || '') !== String(t.driverName || '')) { t.driverName = String(b.driverName || ''); fields0.push('اسم السائق'); }
     if ('driver' in b && String(b.driver || '') !== String(t.driver || '')) { t.driver = String(b.driver || ''); fields0.push('رقم السائق'); }
     if (fields0.length) {
-      t.updatedAt = nowISO(); t.updatedBy = user.name;
-      t.history = (t.history || []).concat([{ at: t.updatedAt, by: user.name, act: 'edit', fields: fields0 }]);
+      t.updatedAt = nowISO(); t.updatedBy = by;
+      t.history = (t.history || []).concat([{ at: t.updatedAt, by: by, act: 'edit', fields: fields0 }]);
       await saveData();
     }
     return json(res, 200, { trip: stripMoney(t, user.role), changed: fields0 });
@@ -330,8 +344,8 @@ api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
     if (newLegs !== t.legs) { t.legs = newLegs; fields.push('عدد الفردات'); }
   }
   if (fields.length) {
-    t.updatedAt = nowISO(); t.updatedBy = user.name;
-    t.history = (t.history || []).concat([{ at: t.updatedAt, by: user.name, act: 'edit', fields }]);
+    t.updatedAt = nowISO(); t.updatedBy = by;
+    t.history = (t.history || []).concat([{ at: t.updatedAt, by: by, act: 'edit', fields }]);
   }
   await saveData();
   json(res, 200, { trip: stripMoney(t, user.role), changed: fields });
@@ -342,10 +356,11 @@ api['POST /api/trips/:id/cancel'] = async (req, res, user, params) => {
   const t = DATA.trips.find((x) => x.id === params.id);
   if (!t) return json(res, 404, { error: 'الرحلة غير موجودة' });
   const at = nowISO();
-  t.status = 'cancelled'; t.cancelledAt = at; t.cancelledBy = user.name;
-  t.updatedAt = at; t.updatedBy = user.name;
-  t.history = (t.history || []).concat([{ at, by: user.name, act: 'cancel' }]);
-  const alert = pushAlert('cancel', t, user.name);
+  const by = actorOf(user, req);
+  t.status = 'cancelled'; t.cancelledAt = at; t.cancelledBy = by;
+  t.updatedAt = at; t.updatedBy = by;
+  t.history = (t.history || []).concat([{ at, by: by, act: 'cancel' }]);
+  const alert = pushAlert('cancel', t, by);
   await saveData();
   notify(alert);
   json(res, 200, { trip: stripMoney(t, user.role) });
@@ -356,9 +371,10 @@ api['POST /api/trips/:id/restore'] = async (req, res, user, params) => {
   const t = DATA.trips.find((x) => x.id === params.id);
   if (!t) return json(res, 404, { error: 'الرحلة غير موجودة' });
   const at = nowISO();
-  t.status = 'active'; t.restoredAt = at; t.restoredBy = user.name;
-  t.updatedAt = at; t.updatedBy = user.name;
-  t.history = (t.history || []).concat([{ at, by: user.name, act: 'restore' }]);
+  const by = actorOf(user, req);
+  t.status = 'active'; t.restoredAt = at; t.restoredBy = by;
+  t.updatedAt = at; t.updatedBy = by;
+  t.history = (t.history || []).concat([{ at, by: by, act: 'restore' }]);
   await saveData();
   json(res, 200, { trip: stripMoney(t, user.role) });
 };
@@ -368,10 +384,11 @@ api['POST /api/trips/:id/depart'] = async (req, res, user, params) => {
   const t = DATA.trips.find((x) => x.id === params.id);
   if (!t) return json(res, 404, { error: 'الرحلة غير موجودة' });
   const at = nowISO();
-  t.departedAt = at; t.departedBy = user.name;
-  t.updatedAt = at; t.updatedBy = user.name;
-  t.history = (t.history || []).concat([{ at, by: user.name, act: 'depart' }]);
-  const alert = pushAlert('depart', t, user.name);
+  const by = actorOf(user, req);
+  t.departedAt = at; t.departedBy = by;
+  t.updatedAt = at; t.updatedBy = by;
+  t.history = (t.history || []).concat([{ at, by: by, act: 'depart' }]);
+  const alert = pushAlert('depart', t, by);
   await saveData();
   notify(alert);
   json(res, 200, { trip: stripMoney(t, user.role) });
