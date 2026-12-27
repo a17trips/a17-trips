@@ -368,7 +368,7 @@ function sheetXml(rows, widths, freeze){
 
 function buildXlsx(trips){
   var enc=new TextEncoder();
-  var head=['التاريخ','الوقت','نوع الرحلة','الفندق','المنطقة','نوع المركبة','الفردات','اسم السائق','رقم السائق','السعر (ج.م)','كم من الغردقة','الحالة'];
+  var head=['التاريخ','الوقت','اسم الرحلة','الفندق','المنطقة','نوع المركبة','الفردات','اسم السائق','رقم السائق','السعر (ج.م)','كم من الغردقة','الحالة'];
   var rows=[head];
   var sumPrice=0, sumLegs=0;
   trips.forEach(function(t){
@@ -441,7 +441,7 @@ function buildXlsx(trips){
 
 
   /* ---------- state ---------- */
-  var state = { fromPlaces: [], toPlaces: [], toPlace: null, collectCurrency: 'EGP', driverPhone: '', driverName: '', month: new Date().toISOString().slice(0, 7), rangeStart: new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), older: 0, trips: [], alerts: [], me: null, moneyVisible: false, hotel: null, sug: null, zone: null, zoneTouched: false, type: null, legs: null, vehicle: null, editId: null, priceOnly: false };
+  var state = { fromPlaces: [], toPlaces: [], toPlace: null, collectCurrency: 'EGP', driverPhone: '', driverName: '', month: new Date().toISOString().slice(0, 7), rangeStart: new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), older: 0, trips: [], alerts: [], me: null, moneyVisible: false, hotel: null, sug: null, zone: null, zoneTouched: false, type: null, legs: null, vehicle: null, editId: null, priceOnly: false, presence: null, presenceTime: '' };
   var map = null, pin = null, line = null, hurgPin = null;
   var GEO_KEY = 'a17_geo_cache', PIN_KEY = 'a17_pin', SEEN_KEY = 'a17_alerts_seen';
 
@@ -577,7 +577,7 @@ function buildXlsx(trips){
       var who = [t.createdBy, t.updatedBy, t.cancelledBy, t.departedBy]
         .concat((t.history || []).map(function (e) { return e.by; }))
         .filter(Boolean).join(' ');
-      return [t.hotel, t.driver, t.driverName, t.zone, t.type, t.vehicle, t.date, who].join(' ').toLowerCase().indexOf(q) >= 0;
+      return [t.hotel, t.driver, t.driverName, t.zone, t.type, t.vehicle, t.date, t.presence, t.presenceTime, who].join(' ').toLowerCase().indexOf(q) >= 0;
     });
     var money_ok = state.moneyVisible;
     var sumMoney = 0, sumLegs = 0, daySet = {};
@@ -624,6 +624,7 @@ function buildXlsx(trips){
           + typeTag(t.type)
           + (t.type === 'أوفر داي' ? '' : (t.zone ? '<span class="tag zone">' + esc(ZONE_LABEL[t.zone] || t.zone) + '</span>' : '<span class="tag warn">بدون منطقة</span>'))
           + '<span class="tag legs">' + (Number(t.legs) === 2 ? 'فردتان' : 'فردة') + '</span>'
+          + (t.presence ? '<span class="tag">تواجد: ' + esc(t.presence) + ' ' + esc(t.presenceTime || t.time || '') + '</span>' : '')
           + '</div>'
           + '<div class="t-sub">' + (t.driverName ? '<i>' + esc(t.driverName) + '</i>' : '') + (t.driver ? '<i>' + esc(t.driver) + '</i>' : '') + '</div>'
           + '</div>'
@@ -989,6 +990,21 @@ function buildXlsx(trips){
     el.addEventListener('input', function () { if (sel === '#fReturnTime') renderLegs(); });
   }
 
+  /* ---------- presence: فندق follows the departure time, مندوب is typed ---------- */
+  function renderPresence() {
+    $$('#presenceChips .chip').forEach(function (b) { b.classList.toggle('on', b.dataset.presence === state.presence); });
+    var isRep = state.presence === 'مندوب';
+    var wrap = $('#presenceTimeWrap'); if (wrap) wrap.hidden = !isRep;
+    var pt = $('#fPresenceTime');
+    if (pt) { pt.disabled = !isRep || pt.classList.contains('locked'); if (!isRep) pt.value = ''; }
+    var hint = $('#presenceHint');
+    if (hint) {
+      hint.textContent = isRep
+        ? 'اكتب وقت التواجد بنظام 24 ساعة، مثال 11:30 — مطلوب قبل الحفظ.'
+        : 'وقت التواجد هو وقت الذهاب نفسه: ' + (normTime($('#fTime').value) || '—');
+    }
+  }
+
   var CUR_LABEL = { EGP: 'ج.م', EUR: 'يورو', USD: 'دولار' };
   function curLabel(c) { return CUR_LABEL[c] || CUR_LABEL.EGP; }
   function renderCurChips() {
@@ -1129,6 +1145,9 @@ function buildXlsx(trips){
     setPickDiag('');
     showPickHint('');
     $('#fReturnTime').value = trip ? (trip.returnTime || '') : '';
+    state.presence = (trip && trip.presence) || 'فندق';
+    state.presenceTime = trip ? (trip.presenceTime || '') : '';
+    var ptf0 = $('#fPresenceTime'); if (ptf0) ptf0.value = state.presence === 'مندوب' ? state.presenceTime : '';
     state.fromPlaces = (trip && trip.fromPlaces ? trip.fromPlaces : []).slice();
     state.toPlaces = (trip && trip.toPlaces && trip.toPlaces.length ? trip.toPlaces
       : (trip && trip.toPlace && trip.toPlace.name ? [trip.toPlace] : [])).map(function (p) { return Object.assign({}, p); });
@@ -1152,6 +1171,12 @@ function buildXlsx(trips){
       if (pbDrv) { pbDrv.hidden = !contactsSupported(); pbDrv.disabled = false; }
       $('#formTitle').textContent = 'بيانات السائق';
       $('#btnSave').textContent = 'حفظ اسم ورقم السائق';
+      if (state.me.role === 'driver') {
+        $$('#presenceChips .chip').forEach(function (b) { b.classList.remove('locked'); });
+        var ptf = $('#fPresenceTime'); if (ptf) { ptf.classList.remove('locked'); ptf.disabled = state.presence !== 'مندوب'; }
+        var pnote = $('#formNote');
+        if (pnote) pnote.textContent = 'تعديل اسم ورقم السائق والتواجد فقط. بقية بيانات الرحلة مقفلة ولا تتغير من هنا.';
+      }
     }
     /* on a phone without the contacts API (iPhone Safari, older Android) say so
        once instead of leaving her wondering where the picker went */
@@ -1163,7 +1188,7 @@ function buildXlsx(trips){
     if (note) {
       if (isDriverRole) {
         note.hidden = false;
-        note.textContent = 'تعدّلين اسم ورقم السائق فقط. بقية بيانات الرحلة مقفلة ولا تتغير من هنا.';
+        note.textContent = 'تعديل اسم ورقم السائق فقط. بقية بيانات الرحلة مقفلة ولا تتغير من هنا.';
       } else {
         note.hidden = true;
         note.textContent = '';
@@ -1177,10 +1202,11 @@ function buildXlsx(trips){
     if (state.hotel && state.hotel.lat != null) { $('#picked').classList.add('show'); afterCoords(); } else { $('#picked').classList.remove('show'); renderZone(); }
     if (state.priceOnly && state.moneyVisible) setTimeout(function () { var pf = $('#fPrice'); if (pf) { pf.focus(); try { pf.select(); } catch (e) {} } }, 380);
     applyDriverFields();
+    renderPresence();
     openSheet('#sheetForm');
   }
   function lockFields(on) {
-    var base = ['#fDate', '#fTime', '#fReturnTime', '#fHotel', '#fDriver', '#fDriverName', '#fFromSearch', '#fTo'];
+    var base = ['#fDate', '#fTime', '#fReturnTime', '#fHotel', '#fDriver', '#fDriverName', '#fFromSearch', '#fTo', '#fPresenceTime'];
     if (!state.priceOnly) base = base.concat(['#fPrice', '#fCollectAmount', '#fCollectBy']);
     base.forEach(function (sel) {
       var el = $(sel); if (!el) return; el.disabled = on; el.classList.toggle('locked', on);
@@ -1189,7 +1215,7 @@ function buildXlsx(trips){
     /* the pick button only belongs where the number can actually be written */
     var pb = $('#btnPickContact');
     if (pb) { pb.hidden = on || !contactsSupported(); pb.disabled = on; }
-    $$('#segType .seg-btn, #segLegs .seg-btn, #vehicleChips .chip, #zoneChips .chip').forEach(function (b) { b.classList.toggle('locked', on); });
+    $$('#segType .seg-btn, #segLegs .seg-btn, #vehicleChips .chip, #zoneChips .chip, #presenceChips .chip').forEach(function (b) { b.classList.toggle('locked', on); });
   }
   function renderType() { $$('#segType .seg-btn').forEach(function (b) { b.classList.toggle('on', b.dataset.type === state.type); }); applyTypeMode(); }
   function computeLegs() {
@@ -1213,10 +1239,15 @@ function buildXlsx(trips){
     if (state.me && (state.me.role === 'driver' || state.me.role === 'ahmed')) {
       if (!state.editId) { toast('غير مسموح'); return; }
       var drvId = state.editId;
-      api('PATCH', '/trips/' + drvId, {
+      var drvBody = {
         driverName: String(state.driverName == null ? '' : state.driverName).trim(),
         driver: String(state.driverPhone == null ? '' : state.driverPhone).trim()
-      }).then(function (r) {
+      };
+      if (state.me.role === 'driver') {
+        drvBody.presence = state.presence || 'فندق';
+        drvBody.presenceTime = (state.presence === 'مندوب') ? normTime($('#fPresenceTime').value) : normTime($('#fTime').value);
+      }
+      api('PATCH', '/trips/' + drvId, drvBody).then(function (r) {
         closeSheet('#sheetForm'); state.editId = null;
         return refresh().then(function () { return r; });
       }).then(function (r) { toast('تم الحفظ'); offerWhatsApp(pickSaved(r, drvId)); }).catch(function (e) { toast(e.message); });
@@ -1233,6 +1264,8 @@ function buildXlsx(trips){
     }
     var body = {
       date: $('#fDate').value, time: normTime($('#fTime').value), returnTime: normTime($('#fReturnTime').value), type: state.type,
+      presence: state.presence || 'فندق',
+      presenceTime: (state.presence === 'مندوب') ? normTime($('#fPresenceTime').value) : normTime($('#fTime').value),
       hotel: state.type === 'أوفر داي' ? state.toPlaces.map(function (p) { return p.name; }).join(' + ') : $('#fHotel').value.trim(),
       addr: state.hotel ? state.hotel.addr : '',
       lat: state.hotel && state.hotel.lat != null ? state.hotel.lat : null,
@@ -1255,10 +1288,11 @@ function buildXlsx(trips){
     var missing = [];
     if (!body.date) missing.push('التاريخ');
     if (!body.time) missing.push('الوقت');
-    if (!body.type) missing.push('نوع الرحلة');
+    if (!body.type) missing.push('اسم الرحلة');
     if (!body.hotel) missing.push(state.type === 'أوفر داي' ? 'المكان في «إلى»' : 'اسم الفندق');
     if (!body.vehicle) missing.push('نوع المركبة');
     if (!body.legs) missing.push('عدد الفردات');
+    if (body.presence === 'مندوب' && !body.presenceTime) missing.push('وقت التواجد');
     if (missing.length) { toast('ناقص: ' + missing.join('، ')); return; }
     var fullId = state.editId;
     var req = fullId ? api('PATCH', '/trips/' + fullId, body) : api('POST', '/trips', body);
@@ -1278,7 +1312,8 @@ function buildXlsx(trips){
     row('التاريخ', esc(fmtDate(t.date)) + ' · ' + esc(t.date));
     row('وقت الذهاب', esc(t.time || '—'));
     if (t.returnTime) row('وقت العودة', esc(t.returnTime));
-    row('نوع الرحلة', esc(t.type || '—'));
+    if (t.presence) row('التواجد', esc(t.presence) + (t.presenceTime || t.time ? ' · ' + esc(t.presenceTime || t.time) : ''));
+    row('اسم الرحلة', esc(t.type || '—'));
     if (t.type !== 'أوفر داي') row('المنطقة', esc(ZONE_LABEL[t.zone] || t.zone || '—'));
     var fromNames = (t.fromPlaces || []).map(function (p) { return p.name; }).filter(Boolean);
     if (fromNames.length || t.pickup) row('من', esc(fromNames.length ? fromNames.join(' + ') : t.pickup));
@@ -1677,6 +1712,7 @@ function buildXlsx(trips){
           + '<div class="t-main"><p class="t-hotel">' + esc(t.hotel || '—') + '</p>'
           + '<div class="t-meta">' + typeTag(t.type) + '<span class="tag legs">' + (Number(t.legs) === 2 ? 'فردتان' : 'فردة') + '</span>'
           + (t.returnTime ? '<span class="tag">عودة ' + esc(t.returnTime) + '</span>' : '')
+          + (t.presence ? '<span class="tag">تواجد: ' + esc(t.presence) + ' ' + esc(t.presenceTime || t.time || '') + '</span>' : '')
           + (t.zone ? '<span class="tag">' + esc(ZONE_LABEL[t.zone] || t.zone) + '</span>' : '')
           + (cn ? '<span class="tag warn" style="background:#fde8e8;border-color:#fbc9c9;color:#b91c1c">ملغية</span>' : '') + '</div>'
           + '<div class="t-sub">' + (t.driverName ? '<i>' + esc(t.driverName) + '</i>' : '') + (t.driver ? '<i>' + esc(t.driver) + '</i>' : '') + '</div></div>'
@@ -1744,11 +1780,12 @@ function buildXlsx(trips){
     var lines = [];
     lines.push('تشغيلة ALAMID Travel');
     lines.push('التاريخ: ' + fmtDate(t.date) + (t.date ? ' ' + String(t.date).slice(0, 4) : ''));
-    lines.push('نوع الرحلة: ' + (t.type || '—'));
+    lines.push('اسم الرحلة: ' + (t.type || '—'));
     lines.push('من: ' + (from.length ? from.join('، ') : '—'));
     lines.push('إلى: ' + (to.length ? to.join('، ') : '—'));
     if (t.time) lines.push('وقت الذهاب: ' + t.time);
     if (t.returnTime) lines.push('وقت العودة: ' + t.returnTime);
+    if (t.presence) lines.push('التواجد: ' + t.presence + ' ' + (t.presenceTime || t.time || ''));
     if (t.legs) lines.push('الفردات: ' + (Number(t.legs) === 2 ? 'فردتان' : 'فردة'));
     if (t.driverName) lines.push('السائق: ' + t.driverName);
     lines.push('');
@@ -1757,7 +1794,7 @@ function buildXlsx(trips){
   }
 
   function waHash(t) {
-    var s = [t.date, t.type, waFrom(t).join('|'), waTo(t).join('|'), t.time, t.returnTime, t.legs, t.driverName, waIntl(t.driver)].join('~');
+    var s = [t.date, t.type, waFrom(t).join('|'), waTo(t).join('|'), t.time, t.returnTime, t.legs, t.driverName, waIntl(t.driver), t.presence, t.presenceTime].join('~');
     var h = 5381;
     for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
     return 'h' + h.toString(36);
@@ -1863,6 +1900,14 @@ function buildXlsx(trips){
     });
     bindTimeField('#fTime');
     bindTimeField('#fReturnTime');
+    bindTimeField('#fPresenceTime');
+    $('#presenceChips').addEventListener('click', function (e) {
+      var b = e.target.closest('.chip'); if (!b || b.classList.contains('locked')) return;
+      state.presence = b.dataset.presence;
+      renderPresence();
+    });
+    $('#fTime').addEventListener('input', function () { if (state.presence === 'فندق') renderPresence(); });
+    $('#fTime').addEventListener('blur', function () { if (state.presence === 'فندق') renderPresence(); });
     $('#segType').addEventListener('click', function (e) {
       var b = e.target.closest('.seg-btn'); if (!b) return;
       if (b.classList.contains('locked')) return;

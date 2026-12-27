@@ -1156,10 +1156,22 @@ input,select{outline:none}
           <label for="fReturnTime">وقت العودة (اختياري)</label>
           <input class="inp t24" type="text" inputmode="numeric" id="fReturnTime" placeholder="15:45" maxlength="5" autocomplete="off">
         </div>
+        <div class="fld" style="margin:14px 0 0">
+          <label>التواجد</label>
+          <div class="chips" id="presenceChips">
+            <button type="button" class="chip" data-presence="فندق">فندق</button>
+            <button type="button" class="chip" data-presence="مندوب">مندوب</button>
+          </div>
+          <div id="presenceTimeWrap" hidden style="margin-top:10px">
+            <label for="fPresenceTime">وقت التواجد</label>
+            <input class="inp t24" type="text" inputmode="numeric" id="fPresenceTime" placeholder="11:30" maxlength="5" autocomplete="off">
+          </div>
+          <p class="hint" id="presenceHint" style="margin-top:8px"></p>
+        </div>
       </div>
 
       <div class="card">
-        <p class="card-t">نوع الرحلة</p>
+        <p class="card-t">اسم الرحلة</p>
         <div class="seg" id="segType">
           <button class="seg-btn t-sea" data-type="بحر">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 16c1.5 1.5 3 1.5 4.5 0S9.5 14.5 11 16s3 1.5 4.5 0S18.5 14.5 20 16"/><path d="M2 20c1.5 1.5 3 1.5 4.5 0S9.5 18.5 11 20s3 1.5 4.5 0S18.5 18.5 20 20"/><path d="M6 12l6-8 6 8"/></svg>

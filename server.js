@@ -253,6 +253,8 @@ api['POST /api/trips'] = async (req, res, user) => {
     date: b.date || '',
     time: normTime(b.time),
     returnTime: normTime(b.returnTime),
+    presence: (b.presence === 'مندوب' || b.presence === 'فندق') ? b.presence : 'فندق',
+    presenceTime: '',
     type: b.type || '',
     hotel: b.hotel || '',
     addr: b.addr || '',
@@ -280,6 +282,9 @@ api['POST /api/trips'] = async (req, res, user) => {
     updatedBy: by,
     history: [{ at: nowISO(), by: by, act: 'create' }],
   };
+  /* التواجد: «فندق» يتبع وقت الذهاب دائمًا، و«مندوب» يحتاج وقتًا مكتوبًا */
+  t.presenceTime = t.presence === 'مندوب' ? normTime(b.presenceTime) : normTime(t.time);
+  if (t.presence === 'مندوب' && !t.presenceTime) return json(res, 400, { error: 'وقت التواجد مطلوب' });
   DATA.trips.push(t);
   await saveData();
   json(res, 201, { trip: stripMoney(t, user.role) });
@@ -295,6 +300,16 @@ api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
     const fields0 = [];
     if ('driverName' in b && String(b.driverName || '') !== String(t.driverName || '')) { t.driverName = String(b.driverName || ''); fields0.push('اسم السائق'); }
     if ('driver' in b && String(b.driver || '') !== String(t.driver || '')) { t.driver = String(b.driver || ''); fields0.push('رقم السائق'); }
+    if ('presence' in b && (b.presence === 'مندوب' || b.presence === 'فندق') && b.presence !== t.presence) { t.presence = b.presence; fields0.push('التواجد'); }
+    if ('presenceTime' in b && t.presence !== 'فندق') {
+      const pt = normTime(b.presenceTime);
+      if (pt !== t.presenceTime) { t.presenceTime = pt; fields0.push('وقت التواجد'); }
+    }
+    if (t.presence === 'فندق') {
+      const pt2 = normTime(t.time);
+      if (t.presenceTime !== pt2) { t.presenceTime = pt2; if (fields0.indexOf('وقت التواجد') < 0) fields0.push('وقت التواجد'); }
+    }
+    if (t.presence === 'مندوب' && !normTime(t.presenceTime)) return json(res, 400, { error: 'وقت التواجد مطلوب' });
     if (fields0.length) {
       t.updatedAt = nowISO(); t.updatedBy = by;
       t.history = (t.history || []).concat([{ at: t.updatedAt, by: by, act: 'edit', fields: fields0 }]);
@@ -304,7 +319,7 @@ api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
   }
   const before = Object.assign({}, t);
   const fields = [];
-  const LABELS = { date: 'التاريخ', time: 'الوقت', returnTime: 'وقت العودة', type: 'نوع الرحلة', hotel: 'الفندق', zone: 'المنطقة', vehicle: 'نوع المركبة', legs: 'عدد الفردات', driverName: 'اسم السائق', driver: 'رقم السائق', price: 'السعر', pickup: 'فنادق التجميع', collectAmount: 'التحصيل', collectCurrency: 'عملة التحصيل', collectBy: 'من حصّل' };
+  const LABELS = { date: 'التاريخ', time: 'الوقت', returnTime: 'وقت العودة', type: 'اسم الرحلة', hotel: 'الفندق', zone: 'المنطقة', vehicle: 'نوع المركبة', legs: 'عدد الفردات', driverName: 'اسم السائق', driver: 'رقم السائق', price: 'السعر', pickup: 'فنادق التجميع', collectAmount: 'التحصيل', collectCurrency: 'عملة التحصيل', collectBy: 'من حصّل', presence: 'التواجد', presenceTime: 'وقت التواجد' };
 
   if (user.role === 'owner') {
     // owner may change the price only
@@ -331,7 +346,7 @@ api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
       if (!(k in b)) return;
       let v = b[k];
       if (k === 'legs') return;                 /* derived from the return time */
-      if (k === 'time' || k === 'returnTime') v = normTime(v);
+      if (k === 'time' || k === 'returnTime' || k === 'presenceTime') v = normTime(v);
       if (k === 'collectAmount') v = (v === '' || v == null) ? null : Number(v);
       if (k === 'collectCurrency') v = normCurrency(v);
       if (k === 'collectBy') v = String(v || '').trim();
@@ -347,6 +362,12 @@ api['PATCH /api/trips/:id'] = async (req, res, user, params) => {
     t.updatedAt = nowISO(); t.updatedBy = by;
     t.history = (t.history || []).concat([{ at: t.updatedAt, by: by, act: 'edit', fields }]);
   }
+  /* «فندق» يتبع وقت الذهاب: أي تغيير في الوقت ينعكس على وقت التواجد */
+  if (t.presence === 'فندق') {
+    const pt = normTime(t.time);
+    if (t.presenceTime !== pt) { t.presenceTime = pt; if (fields.indexOf('وقت التواجد') < 0) fields.push('وقت التواجد'); }
+  }
+  if (t.presence === 'مندوب' && !normTime(t.presenceTime)) return json(res, 400, { error: 'وقت التواجد مطلوب' });
   await saveData();
   json(res, 200, { trip: stripMoney(t, user.role), changed: fields });
 };
